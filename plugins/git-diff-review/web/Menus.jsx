@@ -1,80 +1,91 @@
-import { ActionList, ActionMenu, Button, ButtonGroup, IconButton } from "@primer/react";
-import { GearIcon, PaperAirplaneIcon, TriangleDownIcon } from "@primer/octicons-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, Send, Settings } from "lucide-react";
+import { Button } from "omp-web-design-system/ui/button";
+import { ButtonGroup } from "omp-web-design-system/ui/button-group";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "omp-web-design-system/ui/dropdown-menu";
+import { useEffect, useMemo, useState } from "react";
 import { reviewMessage } from "../src/shared/reference.js";
 import { useReview, useStore } from "./context.jsx";
 import { copyText } from "./dom.js";
 import { api } from "./review.js";
+import { GHOST, MENU_ITEM, PRIMARY } from "./ui.js";
 
 const FONT_SIZES = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+const DEFAULT_SIZE = "default";
 
 export function ViewMenu() {
   const review = useReview();
-  const [panel, setPanel] = useState(null);
-  const anchor = useRef(null);
   const wrap = useStore((s) => s.wrap);
   const ignoreWhitespace = useStore((s) => s.ignoreWhitespace);
   const hideUnchanged = useStore((s) => s.hideUnchanged);
   const syntaxColors = useStore((s) => s.syntaxColors);
-  const fontSize = useStore((s) => s.fontSize);
-
-  // Picking "Text size" closes this menu and opens the size menu in the same gesture.
-  const track = (name) => (open) => setPanel((p) => (open ? name : p === name ? null : p));
-  const terminal = panel === "size" ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--terminal-font-size")) : 0;
 
   return (
-    <>
-      <ActionMenu open={panel === "options"} onOpenChange={track("options")} anchorRef={anchor}>
-        <ActionMenu.Anchor>
-          <IconButton ref={anchor} icon={GearIcon} variant="invisible" size="small" aria-label="View options" />
-        </ActionMenu.Anchor>
-        <ActionMenu.Overlay width="medium">
-          <ActionList selectionVariant="multiple">
-            <ActionList.Item selected={wrap} onSelect={() => review.setWrap(!wrap)}>
-              Wrap long lines
-            </ActionList.Item>
-            <ActionList.Item selected={ignoreWhitespace} onSelect={() => review.setIgnoreWhitespace(!ignoreWhitespace)}>
-              Ignore whitespace
-            </ActionList.Item>
-            <ActionList.Item selected={hideUnchanged} onSelect={() => review.setHideUnchanged(!hideUnchanged)}>
-              Hide renamed and unchanged files
-            </ActionList.Item>
-            <ActionList.Item selected={syntaxColors} onSelect={() => review.setSyntaxColors(!syntaxColors)}>
-              Use omp syntax colors
-            </ActionList.Item>
-          </ActionList>
-          <ActionList>
-            <ActionList.Divider />
-            <ActionList.Item onSelect={() => setPanel("size")}>
-              Text size
-            </ActionList.Item>
-            <ActionList.Item onSelect={() => review.diff?.stepFile(-1)}>
-              Previous file
-              <ActionList.TrailingVisual>k</ActionList.TrailingVisual>
-            </ActionList.Item>
-            <ActionList.Item onSelect={() => review.diff?.stepFile(1)}>
-              Next file
-              <ActionList.TrailingVisual>j</ActionList.TrailingVisual>
-            </ActionList.Item>
-          </ActionList>
-        </ActionMenu.Overlay>
-      </ActionMenu>
-      <ActionMenu open={panel === "size"} onOpenChange={track("size")} anchorRef={anchor}>
-        <ActionMenu.Overlay width="small">
-          <ActionList selectionVariant="single">
-            <ActionList.Item selected={fontSize == null} onSelect={() => review.setFontSize(null)}>
-              {terminal ? "Terminal" : "Default"}
-              {terminal ? <ActionList.TrailingVisual>{terminal}</ActionList.TrailingVisual> : null}
-            </ActionList.Item>
-            {FONT_SIZES.map((size) => (
-              <ActionList.Item key={size} selected={fontSize === size} onSelect={() => review.setFontSize(size)}>
-                {size}
-              </ActionList.Item>
-            ))}
-          </ActionList>
-        </ActionMenu.Overlay>
-      </ActionMenu>
-    </>
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className={GHOST} aria-label="View options" />}>
+        <Settings />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-56">
+        <DropdownMenuCheckboxItem className={MENU_ITEM} checked={wrap} onCheckedChange={(checked) => review.setWrap(checked)}>
+          Wrap long lines
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem className={MENU_ITEM} checked={ignoreWhitespace} onCheckedChange={(checked) => review.setIgnoreWhitespace(checked)}>
+          Ignore whitespace
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem className={MENU_ITEM} checked={hideUnchanged} onCheckedChange={(checked) => review.setHideUnchanged(checked)}>
+          Hide renamed and unchanged files
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem className={MENU_ITEM} checked={syntaxColors} onCheckedChange={(checked) => review.setSyntaxColors(checked)}>
+          Use omp syntax colors
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger className={MENU_ITEM}>Text size</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            <TextSizeItems />
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+        <DropdownMenuItem className={MENU_ITEM} onClick={() => review.diff?.stepFile(-1)}>
+          Previous file
+          <DropdownMenuShortcut>k</DropdownMenuShortcut>
+        </DropdownMenuItem>
+        <DropdownMenuItem className={MENU_ITEM} onClick={() => review.diff?.stepFile(1)}>
+          Next file
+          <DropdownMenuShortcut>j</DropdownMenuShortcut>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function TextSizeItems() {
+  const review = useReview();
+  const fontSize = useStore((s) => s.fontSize);
+  const terminal = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--terminal-font-size"));
+  return (
+    <DropdownMenuRadioGroup value={fontSize == null ? DEFAULT_SIZE : String(fontSize)} onValueChange={(value) => review.setFontSize(value === DEFAULT_SIZE ? null : Number(value))}>
+      <DropdownMenuRadioItem className={MENU_ITEM} value={DEFAULT_SIZE}>
+        {terminal ? "Terminal" : "Default"}
+        {terminal ? <DropdownMenuShortcut>{terminal}</DropdownMenuShortcut> : null}
+      </DropdownMenuRadioItem>
+      {FONT_SIZES.map((size) => (
+        <DropdownMenuRadioItem className={MENU_ITEM} key={size} value={String(size)}>
+          {size}
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
   );
 }
 
@@ -83,7 +94,7 @@ export function OpenInMenu() {
   const menu = useStore((s) => s.openInMenu);
   const openIn = useStore((s) => s.openIn);
   const [targets, setTargets] = useState(null);
-  const anchorRef = useMemo(() => ({ current: menu?.anchor ?? null }), [menu]);
+  const anchorRect = useMemo(() => menu?.anchor?.getBoundingClientRect(), [menu]);
 
   useEffect(() => {
     if (!menu) return;
@@ -108,22 +119,31 @@ export function OpenInMenu() {
     api("/api/open", { path: menu.path, target: id, line: String(menu.line ?? "") }).catch((error) => review.toast(`Open failed: ${error.message}`, true));
   }
 
+  if (!menu) return null;
   return (
-    <ActionMenu open={Boolean(menu)} onOpenChange={(open) => !open && review.set({ openInMenu: null })} anchorRef={anchorRef}>
-      <ActionMenu.Overlay width="small" align="end">
-        <ActionList>
-          {ordered ? (
-            ordered.map((t) => (
-              <ActionList.Item key={t.id} onSelect={() => pick(t.id)}>
-                {t.label}
-              </ActionList.Item>
-            ))
-          ) : (
-            <ActionList.Item disabled>Loading…</ActionList.Item>
-          )}
-        </ActionList>
-      </ActionMenu.Overlay>
-    </ActionMenu>
+    <DropdownMenu open onOpenChange={(open) => !open && review.set({ openInMenu: null })}>
+      <DropdownMenuTrigger
+        nativeButton={false}
+        tabIndex={-1}
+        aria-hidden="true"
+        className="menu-anchor"
+        style={{ left: anchorRect?.left, top: anchorRect?.top, width: anchorRect?.width, height: anchorRect?.height }}
+        render={<span />}
+      />
+      <DropdownMenuContent align="end" className="min-w-40">
+        {ordered ? (
+          ordered.map((t) => (
+            <DropdownMenuItem className={MENU_ITEM} key={t.id} onClick={() => pick(t.id)}>
+              {t.label}
+            </DropdownMenuItem>
+          ))
+        ) : (
+          <DropdownMenuItem className={MENU_ITEM} disabled>
+            Loading…
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -142,30 +162,32 @@ export function ReviewActions() {
 
   return (
     <ButtonGroup className="review-actions">
-      <Button size="small" variant="primary" leadingVisual={PaperAirplaneIcon} title={`Send review to ${session ?? "omp"}`} onClick={() => review.diff.sendReview()}>
+      <Button size="sm" className={PRIMARY} title={`Send review to ${session ?? "omp"}`} onClick={() => review.diff.sendReview()}>
+        <Send data-icon="inline-start" />
         Send review ({count})
       </Button>
-      <ActionMenu onOpenChange={(open) => open && review.diff?.commitDraft()}>
-        <ActionMenu.Anchor>
-          <IconButton icon={TriangleDownIcon} variant="primary" size="small" aria-label="Review actions" />
-        </ActionMenu.Anchor>
-        <ActionMenu.Overlay width="medium" align="end">
-          <ActionList>
-            <ActionList.Item
-              onSelect={() => {
-                if (review.send({ type: "paste", text: reviewMessage(review.state.pins) })) review.toast("Review added to the omp prompt");
-              }}
-            >
-              Add review to prompt
-            </ActionList.Item>
-            <ActionList.Item onSelect={copyReview}>Copy review</ActionList.Item>
-            <ActionList.Divider />
-            <ActionList.Item variant="danger" onSelect={() => review.setPins([])}>
-              Clear all comments
-            </ActionList.Item>
-          </ActionList>
-        </ActionMenu.Overlay>
-      </ActionMenu>
+      <DropdownMenu onOpenChange={(open) => open && review.diff?.commitDraft()}>
+        <DropdownMenuTrigger render={<Button size="icon-sm" className={PRIMARY} aria-label="Review actions" />}>
+          <ChevronDown />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-48">
+          <DropdownMenuItem
+            className={MENU_ITEM}
+            onClick={() => {
+              if (review.send({ type: "paste", text: reviewMessage(review.state.pins) })) review.toast("Review added to the omp prompt");
+            }}
+          >
+            Add review to prompt
+          </DropdownMenuItem>
+          <DropdownMenuItem className={MENU_ITEM} onClick={copyReview}>
+            Copy review
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onClick={() => review.setPins([])}>
+            Clear all comments
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </ButtonGroup>
   );
 }

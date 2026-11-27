@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { connectSocket, reloadAppearance, token, withToken } from "omp-web-client";
 import { PROTOCOL } from "../src/shared/protocol.js";
 import { PREFS_KEY, compareFromParams, compareKey, signature, viewedKey } from "./model.js";
@@ -121,7 +122,7 @@ export function createReview() {
 
   const review = {
     diff: null,
-    toast: () => {},
+    toast: (message, error) => (error ? toast.error(message, { duration: 8000 }) : toast(message)),
 
     get state() {
       return state;

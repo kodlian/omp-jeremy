@@ -1,13 +1,8 @@
-import { createContext, use, useLayoutEffect, useSyncExternalStore } from "react";
-import { useToast } from "omp-web-design-system/toasts";
+import { createContext, use, useSyncExternalStore } from "react";
 
 const ReviewContext = createContext(null);
 
 export function ReviewProvider({ review, children }) {
-  const toast = useToast();
-  useLayoutEffect(() => {
-    review.toast = toast;
-  }, [review, toast]);
   return <ReviewContext value={review}>{children}</ReviewContext>;
 }
 

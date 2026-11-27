@@ -1,7 +1,10 @@
 import { createContext, use, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Dialog, Textarea, useConfirm } from "@primer/react";
+import { toast as sonner } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { needsYou, plural, projectView, upstreamOf, worktreeName } from "./model.js";
-import { useToast } from "omp-web-design-system/toasts";
 import { NewWorktreeDialog } from "./Dialogs.jsx";
 
 export async function api(method, path, body) {
@@ -13,6 +16,8 @@ export async function api(method, path, body) {
   if (!res.ok) { const e = new Error(data?.error || `${res.status} ${res.statusText}`); e.data = data; e.status = res.status; throw e; }
   return data;
 }
+
+const toast = (content, error = false) => error ? sonner.error(content) : sonner(content);
 
 export const LS = {
   get: k => { try { return localStorage.getItem("mission-control." + k); } catch { return null; } },
@@ -26,12 +31,25 @@ export function useStored(key, decode, encode) {
   return [value, set];
 }
 
-// Primer's themes follow the light or dark scheme omp's colors set.
+export const THEMES = [
+  { id: "neutral", label: "Neutral", swatch: "oklch(0.55 0 0)" },
+  { id: "zinc", label: "Zinc", swatch: "oklch(0.55 0.03 286)" },
+  { id: "stone", label: "Stone", swatch: "oklch(0.55 0.03 60)" },
+  { id: "slate", label: "Slate", swatch: "oklch(0.55 0.06 255)" },
+  { id: "blue", label: "Blue", swatch: "oklch(0.6 0.2 260)" },
+  { id: "violet", label: "Violet", swatch: "oklch(0.6 0.2 295)" },
+  { id: "green", label: "Green", swatch: "oklch(0.6 0.17 150)" },
+  { id: "rose", label: "Rose", swatch: "oklch(0.6 0.2 15)" },
+  { id: "orange", label: "Orange", swatch: "oklch(0.68 0.17 50)" },
+];
+export const decodeTheme = v => THEMES.some(t => t.id === v) ? v : "neutral";
+export const applyTheme = id => { document.documentElement.dataset.theme = id; };
+// shadcn's dark class follows the light or dark scheme omp's appearance sets.
 const schemeListeners = new Set();
 let scheme = "dark";
-function syncScheme() {
+export function syncScheme() {
   scheme = getComputedStyle(document.documentElement).colorScheme.includes("dark") ? "dark" : "light";
-  document.documentElement.dataset.colorMode = scheme;
+  document.documentElement.classList.toggle("dark", scheme === "dark");
   schemeListeners.forEach(l => l());
 }
 const subscribeScheme = fn => { schemeListeners.add(fn); return () => schemeListeners.delete(fn); };
@@ -41,8 +59,8 @@ const BoardContext = createContext(null);
 export const useBoard = () => use(BoardContext);
 
 export function BoardProvider({ children }) {
-  const toast = useToast();
-  const confirm = useConfirm();
+  const [confirmation, setConfirmation] = useState(null);
+  const confirm = opts => new Promise(resolve => setConfirmation({ ...opts, resolve }));
   const [board, setBoard] = useState(null);
   const [connected, setConnected] = useState(false);
   const [wanted] = useState(() => new URLSearchParams(location.search).get("project"));
@@ -208,21 +226,35 @@ export function BoardProvider({ children }) {
     <BoardContext value={value}>
       {children}
       {command ? <CommandDialog {...command} onClose={() => setCommand(null)} /> : null}
+      {confirmation ? <ConfirmDialog {...confirmation} onClose={answer => { confirmation.resolve(answer); setConfirmation(null); }} /> : null}
       {creating ? <NewWorktreeDialog after={creating.after} prompt={creating.prompt} onClose={() => { setCreating(null); creating.onClosed?.(); }} /> : null}
     </BoardContext>
   );
 }
 
 function CommandDialog({ title, text, command, onClose }) {
-  const toast = useToast();
   const copy = async () => {
     try { await navigator.clipboard.writeText(command); toast("Command copied"); }
     catch { toast("Couldn't copy to the clipboard", true); }
   };
   return (
-    <Dialog title={title} onClose={onClose} footerButtons={[{ content: "Close", onClick: onClose }, { content: "Copy command", buttonType: "primary", onClick: copy }]}>
-      <p className="dialog-text">{text}</p>
-      <Textarea className="mono" value={command} readOnly rows={2} resize="none" block aria-label="Command" />
+    <Dialog defaultOpen onOpenChange={open => { if (!open) onClose(); }}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{text}</DialogDescription></DialogHeader>
+        <Textarea className="font-mono" value={command} readOnly rows={2} aria-label="Command" />
+        <DialogFooter><Button variant="outline" onClick={onClose}>Close</Button><Button onClick={copy}>Copy command</Button></DialogFooter>
+      </DialogContent>
     </Dialog>
+  );
+}
+
+function ConfirmDialog({ title, content, confirmButtonContent, onClose }) {
+  return (
+    <AlertDialog defaultOpen onOpenChange={open => { if (!open) onClose(false); }}>
+      <AlertDialogContent>
+        <AlertDialogHeader><AlertDialogTitle>{title}</AlertDialogTitle><AlertDialogDescription>{content}</AlertDialogDescription></AlertDialogHeader>
+        <AlertDialogFooter><AlertDialogCancel onClick={() => onClose(false)}>Cancel</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={() => onClose(true)}>{confirmButtonContent}</AlertDialogAction></AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "moduleResolution": "bundler",
+    "baseUrl": ".",
+    "paths": {
+      "@/components/ui/*": ["../../packages/web-design-system/ui/*"],
+      "@/lib/utils": ["../../packages/web-design-system/utils.js"]
+    }
+  }
+}

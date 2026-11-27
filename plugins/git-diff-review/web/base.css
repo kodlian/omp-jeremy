@@ -24,6 +24,9 @@
 }
 
 :root {
+  --accent: light-dark(#0969da, #0a84ff);
+  --muted: color-mix(in srgb, var(--fg) 62%, var(--bg));
+  --radius: 6px;
   --badge: light-dark(#0969da, #6cb6ff);
   --header-h: 3em;
   --row-h: calc(var(--font-size) * var(--terminal-line-height, 1.666666667));

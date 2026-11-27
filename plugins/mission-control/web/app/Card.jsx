@@ -1,112 +1,129 @@
-import { Label, Truncate } from "@primer/react";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/components/ui/item";
+import { cn } from "@/lib/utils";
 import { useBoard } from "./store.jsx";
-import { agentLines, leadAgent, subagentLines, worktreeName, worktreeStatus } from "./model.js";
-import { AgentBlock, AgentLine, CardActions, ColumnGlyph, CommitAge, DepsLine, GitFacts, PrState, StatusLine, TagLabels, TodoBar } from "./parts.jsx";
+import { agentLines, ago, leadAgent, subagentLines, worktreeName, worktreeStatus } from "./model.js";
+import { AgentBlock, AgentLine, ColumnGlyph, CommitAge, DepsLine, GitFacts, IconAction, MoreMenu, PrState, StatusLine, TagBadges, TodoBar, useWorktreeActions } from "./parts.jsx";
 
-const PATH_LABEL = { ready: ["success", "Prerequisite done"], blocked: ["danger", "Prerequisite open"] };
-
-// A worktree's box in every view: its place on the open worktree's dependency path, dimmed when hidden from the board.
-function CardShell({ w, className = "card", children }) {
-  const { view, pathOf } = useBoard();
-  return <article className={className} data-key={w.key} data-path={pathOf(w)} data-hidden={view.isHidden(w) || undefined} title={w.path}>{children}</article>;
+const PATH_BADGE = { ready: ["text-success border-success/30 bg-success/10", "Prerequisite done"], blocked: ["text-destructive border-destructive/30 bg-destructive/10", "Prerequisite open"] };
+// Where the box stands to the open worktree, and whether it is hidden from the board.
+export function pathClass(view, pathOf, w) {
+  const path = pathOf(w);
+  return cn("transition-[opacity,box-shadow]", path === "selected" && "ring-2 ring-info", (path === "unrelated" || view.isHidden(w)) && "opacity-45 hover:opacity-100");
 }
 
-// The name opens the panel; its click area covers the whole box. One line, whole on hover.
-function OpenButton({ w, folder = true }) {
+export function OpenButton({ w, folder = true, wrap = false }) {
   const { setOpenKey } = useBoard();
   const name = worktreeName(w), shown = folder && w.folder;
   return (
-    <button type="button" className="card-open" onClick={() => setOpenKey(w.key)}>
-      <Truncate as="span" title={shown ? `${w.folder}/${name}` : name} maxWidth="100%">{shown ? <span className="folder">{w.folder}</span> : null}{name}</Truncate>
+    <button type="button" className={cn("card-open block min-w-0 cursor-pointer text-left outline-none after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring/60", wrap ? "break-words" : "truncate")}
+      title={shown ? `${w.folder}/${name}` : undefined} onClick={() => setOpenKey(w.key)}>
+      {shown ? <span className="font-normal text-muted-foreground">{w.folder}/</span> : null}{name}
     </button>
   );
 }
 
-function CardHead({ w }) {
+function Shell({ w, className, children }) {
+  const { view, pathOf } = useBoard();
+  return <Card size="sm" data-key={w.key} className={cn("relative shrink-0 gap-3 hover:ring-foreground/20", pathClass(view, pathOf, w), className)} title={w.path}>{children}</Card>;
+}
+
+function Head({ w, folder = true }) {
   const { pathOf } = useBoard();
-  const subtitle = leadAgent(w)?.title || w.agent?.title, pathLabel = PATH_LABEL[pathOf(w)];
+  const subtitle = leadAgent(w)?.title || w.agent?.title, badge = PATH_BADGE[pathOf(w)];
   return (
-    <header className="card-head">
-      <div className="card-title-row">
-        <ColumnGlyph id={w.column} label />
-        <h3 className="card-title"><OpenButton w={w} /></h3>
-        {w.main ? <Label>main checkout</Label> : null}
-        {pathLabel ? <Label variant={pathLabel[0]}>{pathLabel[1]}</Label> : null}
-      </div>
-      {subtitle ? <p className="card-sub">{subtitle}</p> : null}
-    </header>
+    <CardHeader>
+      <CardTitle className="flex min-w-0 items-center gap-2 text-[13px] font-semibold"><ColumnGlyph id={w.column} label /><OpenButton w={w} folder={folder} /></CardTitle>
+      {subtitle ? <CardDescription className="line-clamp-2">{subtitle}</CardDescription> : null}
+      {w.main || badge ? (
+        <CardAction className="flex gap-1">
+          {w.main ? <Badge variant="secondary">main</Badge> : null}
+          {badge ? <Badge variant="outline" className={badge[0]}>{badge[1]}</Badge> : null}
+        </CardAction>
+      ) : null}
+    </CardHeader>
   );
 }
 
-function CardFacts({ w }) {
+function Facts({ w }) {
+  const { view } = useBoard();
   return (
-    <div className="facts">
+    <CardContent className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground empty:hidden">
       {w.pr ? <PrState pr={w.pr} /> : null}
-      <GitFacts git={w.git} />
-      <TagLabels w={w} />
-    </div>
+      <GitFacts git={w.git} skipAge={!!w.git?.last && ago(worktreeStatus(w, view).at) === ago(w.git.last.at)} />
+      <TagBadges w={w} />
+    </CardContent>
   );
 }
 
-// Board and Graph: the lead omp's state and its most telling line.
-export function WorktreeCard({ w }) {
+function Actions({ w }) {
+  return (
+    <CardFooter className="relative z-10 mt-auto gap-0.5 bg-transparent px-2 py-1">
+      {useWorktreeActions(w).map(x => <IconAction key={x.id} {...x} />)}
+      <span className="flex-1" />
+      <MoreMenu w={w} />
+    </CardFooter>
+  );
+}
+
+export function WorktreeCard({ w, folder = true }) {
   const { view } = useBoard();
   const lead = leadAgent(w), first = lead ? agentLines(lead)[0] : null;
   return (
-    <CardShell w={w}>
-      <CardHead w={w} />
-      <div className="card-activity">
+    <Shell w={w}>
+      <Head w={w} folder={folder} />
+      <CardContent className="flex flex-col gap-1.5">
         <StatusLine info={worktreeStatus(w, view)} />
         {lead ? <TodoBar todo={lead.todo} /> : null}
         {first ? <AgentLine line={first} /> : null}
         {(w.agents || []).flatMap(subagentLines).map((line, i) => <AgentLine key={i} line={line} />)}
         <DepsLine w={w} />
-      </div>
-      <CardFacts w={w} />
-      <CardActions w={w} />
-    </CardShell>
+      </CardContent>
+      <Facts w={w} />
+      <Actions w={w} />
+    </Shell>
   );
 }
 
-// Live: every omp running in the checkout, whole.
-export function WorktreeTile({ w }) {
+export function WorktreeTile({ w, folder = false }) {
   return (
-    <CardShell w={w}>
-      <CardHead w={w} />
-      <div className="card-activity">
+    <Shell w={w} className="h-full">
+      <Head w={w} folder={folder} />
+      <CardContent className="flex flex-col gap-2">
         {w.agents.map(a => <AgentBlock key={a.id} w={w} a={a} />)}
         <DepsLine w={w} />
-      </div>
-      <CardFacts w={w} />
-      <CardActions w={w} />
-    </CardShell>
+      </CardContent>
+      <Facts w={w} />
+      <Actions w={w} />
+    </Shell>
   );
 }
 
-// Live's quiet checkouts: one line each.
-export function WorktreeRow({ w }) {
-  const { view } = useBoard();
+export function WorktreeRow({ w, folder = false }) {
+  const { view, pathOf } = useBoard();
   return (
-    <CardShell w={w} className="row">
-      <ColumnGlyph id={w.column} label />
-      <span className="row-name"><OpenButton w={w} /></span>
-      <StatusLine info={worktreeStatus(w, view)} />
-      {w.agent?.state === "asleep" ? null : <CommitAge last={w.git?.last} />}
-    </CardShell>
+    <Item variant="outline" size="sm" data-key={w.key} className={cn("relative bg-card hover:border-foreground/20", pathClass(view, pathOf, w))}>
+      <ItemMedia><ColumnGlyph id={w.column} label /></ItemMedia>
+      <ItemContent className="min-w-0"><ItemTitle className="w-full text-[13px] font-semibold"><OpenButton w={w} folder={folder} /></ItemTitle></ItemContent>
+      <ItemActions className="text-xs text-muted-foreground">
+        <StatusLine info={worktreeStatus(w, view)} />
+        {w.agent?.state === "asleep" ? null : <CommitAge last={w.git?.last} />}
+      </ItemActions>
+    </Item>
   );
 }
 
-// Graph: what tells it apart on one line, its state on the next; the panel has the rest. `folder` names its folder where no group box does.
 export function WorktreeNode({ w, folder }) {
-  const { view } = useBoard();
+  const { view, pathOf } = useBoard();
   return (
-    <CardShell w={w} className="node">
-      <div className="node-row">
+    <div className={cn("relative flex flex-col gap-1 rounded-lg border bg-card px-3 py-2 text-card-foreground", pathClass(view, pathOf, w))}>
+      <div className="flex min-w-0 items-center gap-2">
         <ColumnGlyph id={w.column} label />
-        <h3 className="node-title"><OpenButton w={w} folder={folder} /></h3>
+        <h3 className="min-w-0 flex-1 text-[13px] font-semibold"><OpenButton w={w} folder={folder} wrap /></h3>
         {w.pr ? <PrState pr={w.pr} /> : null}
       </div>
       <StatusLine info={worktreeStatus(w, view)} />
-    </CardShell>
+    </div>
   );
 }

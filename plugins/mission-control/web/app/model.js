@@ -16,7 +16,11 @@ export function ago(iso) {
   if (s < 45) return "just now";
   if (s < 3600) return `${Math.round(s / 60)}m ago`;
   if (s < 86400) return `${Math.round(s / 3600)}h ago`;
-  return `${Math.round(s / 86400)}d ago`;
+  const d = Math.round(s / 86400);
+  if (d < 14) return `${d}d ago`;
+  if (d < 60) return `${Math.round(d / 7)}w ago`;
+  if (d < 365) return `${Math.round(d / 30)}mo ago`;
+  return `${Math.round(d / 365)}y ago`;
 }
 export function elapsed(iso) {
   if (!iso) return "";
@@ -97,5 +101,5 @@ export function agentLines(a) {
 // The task tool's jobs an omp runs, one line each.
 export const subagentLines = a => (a.subagents || []).map(s => ({ kind: "agent", label: s.name, text: s.step || "Starting" }));
 
-// A pull request's state for Primer's StateLabel.
+// A pull request's semantic state.
 export const prStatus = pr => ({ open: "pullOpened", draft: "draft", merged: "pullMerged", closed: "pullClosed" })[pr.state] || "pullOpened";

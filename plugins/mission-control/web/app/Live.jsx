@@ -1,9 +1,17 @@
 import { useState } from "react";
-import { Button, CounterLabel, SegmentedControl, Textarea } from "@primer/react";
-import { GitBranchIcon, PulseIcon } from "@primer/octicons-react";
+import { ActivityIcon, GitBranchIcon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "@/components/ui/input-group";
+import { Kbd } from "@/components/ui/kbd";
+import { Spinner } from "@/components/ui/spinner";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { cn } from "@/lib/utils";
 import { useBoard, useStored } from "./store.jsx";
 import { isBusy, needsYou, worktreeName } from "./model.js";
 import { WorktreeRow, WorktreeTile } from "./Card.jsx";
+import { FolderHeading, groupByFolder } from "./parts.jsx";
 
 const byName = (a, b) => worktreeName(a).localeCompare(worktreeName(b));
 const asleep = w => w.agent?.state === "asleep";
@@ -19,13 +27,13 @@ const FILTERS = [
 const decodeFilter = v => FILTERS.find(f => f.id === v) || FILTERS[0];
 const encodeFilter = f => f.id;
 
-// What every omp of the project is doing and what waits for you: a tile per running checkout, a line per quiet one.
-export function Live({ trees, total }) {
+
+export function Live({ trees, total, grouped }) {
   const { view, actions } = useBoard();
   const [filter, setFilter] = useStored("liveFilter", decodeFilter, encodeFilter);
+  const groups = list => grouped ? groupByFolder(list) : [["", list]];
   const shown = trees.filter(filter.test);
   const running = shown.filter(w => w.agents?.length).sort((a, b) => Number(b.main) - Number(a.main) || byName(a, b));
-  // Sleeping sessions first, the most recent on top, then checkouts without one.
   const rest = shown.filter(w => !w.agents?.length)
     .sort((a, b) => Number(asleep(b)) - Number(asleep(a)) || (Date.parse(b.agent?.at || "") || 0) - (Date.parse(a.agent?.at || "") || 0) || byName(a, b));
   const empty = !view.project ? ["Project unavailable", "Run /mission in this project's checkout to see its omp sessions here."]
@@ -33,26 +41,49 @@ export function Live({ trees, total }) {
     : filter.none ? (shown.length ? null : [filter.none, "All shows every worktree."])
     : !running.length ? ["No omp is running in this project", rest.some(asleep) ? "Resume a sleeping session below, or start omp in a worktree." : "Start omp in a worktree to see it here."]
     : null;
-  const onDoubleClick = e => { if (e.target === e.currentTarget || e.target.matches(".live-grid, .live-rows")) actions.newWorktree(); };
+  const onDoubleClick = e => { if (e.target === e.currentTarget || e.target.dataset.empty) actions.newWorktree(); };
   return (
-    <div className="live" onDoubleClick={onDoubleClick}>
+    <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-6" onDoubleClick={onDoubleClick}>
       {view.project ? <Composer /> : null}
-      <SegmentedControl aria-label="Show" size="small" className="live-filter" onChange={i => setFilter(FILTERS[i])}>
-        {FILTERS.map(f => <SegmentedControl.Button key={f.id} selected={filter.id === f.id} count={trees.filter(f.test).length}>{f.label}</SegmentedControl.Button>)}
-      </SegmentedControl>
-      {empty ? <div className="live-empty"><strong><PulseIcon size={16} />{empty[0]}</strong><span>{empty[1]}</span></div> : null}
-      {running.length ? <div className="live-grid">{running.map(w => <WorktreeTile key={w.key} w={w} />)}</div> : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <ToggleGroup variant="outline" size="sm" spacing={0} aria-label="Show" value={[filter.id]} onValueChange={v => { if (v[0]) setFilter(decodeFilter(v[0])); }}>
+          {FILTERS.map(f => (
+            <ToggleGroupItem key={f.id} value={f.id} className="gap-1.5">
+              {f.label}<span className="text-xs text-muted-foreground tabular-nums">{trees.filter(f.test).length}</span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
+      {empty ? (
+        <Empty className="flex-none border border-dashed py-10">
+          <EmptyHeader>
+            <EmptyMedia variant="icon"><ActivityIcon /></EmptyMedia>
+            <EmptyTitle>{empty[0]}</EmptyTitle>
+            <EmptyDescription>{empty[1]}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : null}
+      {groups(running).map(([folder, list]) => (
+        <section key={`run:${folder}`} className="flex flex-col gap-2" aria-label={folder || "Top level"}>
+          {grouped ? <FolderHeading folder={folder} count={list.length} /> : null}
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] items-stretch gap-3" data-empty>{list.map(w => <WorktreeTile key={w.key} w={w} folder={!grouped} />)}</div>
+        </section>
+      ))}
       {rest.length ? (
-        <section className="live-rest" aria-labelledby="live-rest-h">
-          <h2 className="live-h" id="live-rest-h">Other worktrees<CounterLabel>{rest.length}</CounterLabel></h2>
-          <div className="live-rows">{rest.map(w => <WorktreeRow key={w.key} w={w} />)}</div>
+        <section className="flex flex-col gap-3" aria-labelledby="live-rest-h">
+          <h2 className="flex items-center gap-2 text-[13px] font-medium" id="live-rest-h">Other worktrees<Badge variant="secondary" className="tabular-nums">{rest.length}</Badge></h2>
+          {groups(rest).map(([folder, list]) => (
+            <div key={`rest:${folder}`} className="flex flex-col gap-2">
+              {grouped && folder ? <FolderHeading folder={folder} count={list.length} sub /> : null}
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(420px,1fr))] gap-2" data-empty>{list.map(w => <WorktreeRow key={w.key} w={w} folder={!grouped} />)}</div>
+            </div>
+          ))}
         </section>
       ) : null}
     </div>
   );
 }
 
-// A prompt straight into a new worktree from the default branch; the dialog also sets its branch and what it comes after.
 function Composer() {
   const { view, actions } = useBoard();
   const [text, setText] = useState("");
@@ -66,17 +97,17 @@ function Composer() {
     finally { setBusy(false); }
   };
   return (
-    <form className="composer" onSubmit={e => { e.preventDefault(); submit(); }}>
-      <Textarea block rows={2} resize="none" value={text} aria-label="Prompt for a new worktree" onChange={e => setText(e.target.value)}
-        placeholder={`Describe a change: a new worktree from ${view.project.defaultBranch} plans it. ⌘↩ starts it`}
-        onKeyDown={e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); } }} />
-      <div className="composer-bar">
-        <Button size="small" variant="invisible" leadingVisual={GitBranchIcon} onClick={() => actions.newWorktree({ prompt: text, onCreated: () => setText("") })}>
-          Branch and After…
-        </Button>
-        <span className="spacer" />
-        <Button type="submit" size="small" variant="primary" loading={busy} disabled={!prompt}>Create worktree</Button>
-      </div>
+    <form className="pt-1" onSubmit={e => { e.preventDefault(); submit(); }}>
+      <InputGroup>
+        <InputGroupTextarea rows={2} className="min-h-14 resize-none" value={text} aria-label="Prompt for a new worktree" onChange={e => setText(e.target.value)}
+          placeholder={`Describe a change: a new worktree from ${view.project.defaultBranch} plans it`}
+          onKeyDown={e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); } }} />
+        <InputGroupAddon align="block-end">
+          <InputGroupButton variant="ghost" size="sm" onClick={() => actions.newWorktree({ prompt: text })}><GitBranchIcon />Branch and After…</InputGroupButton>
+          <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground"><Kbd>⌘</Kbd><Kbd>↩</Kbd></span>
+          <Button type="submit" size="sm" disabled={!prompt || busy}>{busy ? <Spinner /> : null}Create worktree</Button>
+        </InputGroupAddon>
+      </InputGroup>
     </form>
   );
 }

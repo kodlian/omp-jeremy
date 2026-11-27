@@ -1,8 +1,11 @@
-import { Button, IconButton, Label, Textarea } from "@primer/react";
-import { CommentIcon, PaperAirplaneIcon, PencilIcon, TrashIcon } from "@primer/octicons-react";
+import { MessageSquare, Pencil, Send, Trash2 } from "lucide-react";
+import { Badge } from "omp-web-design-system/ui/badge";
+import { Button } from "omp-web-design-system/ui/button";
+import { Textarea } from "omp-web-design-system/ui/textarea";
 import { memo, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useReview, useStore } from "./context.jsx";
+import { GHOST, PRIMARY } from "./ui.js";
 import { formatPin } from "../src/shared/reference.js";
 
 // Threads and the composer render into the slots the diff body lays out between rows.
@@ -18,12 +21,16 @@ const Thread = memo(function Thread({ pinId, outdated }) {
   return (
     <>
       <div className="thread-head">
-        <CommentIcon size={12} />
+        <MessageSquare size={12} />
         <span className="thread-ref">{formatPin(pin)}</span>
-        {outdated ? <Label size="small">outdated</Label> : null}
+        {outdated ? <Badge variant="secondary">outdated</Badge> : null}
         <span className="spacer" />
-        <IconButton icon={PencilIcon} size="small" variant="invisible" aria-label="Edit comment" onClick={() => review.diff.openComposer({ editing: pinId })} />
-        <IconButton icon={TrashIcon} size="small" variant="invisible" aria-label="Delete comment" onClick={() => review.setPins(review.state.pins.filter((p) => p.id !== pinId))} />
+        <Button variant="ghost" size="icon-xs" className={GHOST} aria-label="Edit comment" onClick={() => review.diff.openComposer({ editing: pinId })}>
+          <Pencil />
+        </Button>
+        <Button variant="ghost" size="icon-xs" className={GHOST} aria-label="Delete comment" onClick={() => review.setPins(review.state.pins.filter((p) => p.id !== pinId))}>
+          <Trash2 />
+        </Button>
       </div>
       <div className="thread-body">{pin.note || <span className="muted">No comment, reference only</span>}</div>
     </>
@@ -63,27 +70,29 @@ function Composer() {
   return (
     <>
       <div className="thread-head">
-        <CommentIcon size={12} />
+        <MessageSquare size={12} />
         <span className="thread-ref">{composer.reference}</span>
       </div>
-      <Textarea
-        ref={area}
-        block
-        rows={3}
-        resize="vertical"
-        aria-label="Comment"
-        placeholder="Leave a comment for the agent"
-        value={composer.note}
-        onChange={(e) => review.set((s) => ({ composer: { ...s.composer, note: e.target.value } }))}
-        onKeyDown={onKeyDown}
-      />
+      <div className="composer-field">
+        <Textarea
+          ref={area}
+          rows={3}
+          className="field-sizing-fixed resize-y"
+          aria-label="Comment"
+          placeholder="Leave a comment for the agent"
+          value={composer.note}
+          onChange={(e) => review.set((s) => ({ composer: { ...s.composer, note: e.target.value } }))}
+          onKeyDown={onKeyDown}
+        />
+      </div>
       <div className="composer-actions">
         <span className="hint">⌘↩ send review, ⌘⌥↩ send this now</span>
         <span className="spacer" />
-        <Button size="small" onClick={() => diff.closeComposer()}>
+        <Button variant="outline" size="sm" onClick={() => diff.closeComposer()}>
           Cancel
         </Button>
-        <Button size="small" variant="primary" leadingVisual={PaperAirplaneIcon} onClick={() => diff.sendReview()}>
+        <Button size="sm" className={PRIMARY} onClick={() => diff.sendReview()}>
+          <Send data-icon="inline-start" />
           Send review
         </Button>
       </div>

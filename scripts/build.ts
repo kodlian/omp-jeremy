@@ -1,11 +1,10 @@
 import { copyFile, mkdir, readdir, rm } from "node:fs/promises";
 import { resolve } from "node:path";
+import tailwind from "bun-plugin-tailwind";
 
 const root = resolve(import.meta.dir, "..");
 const designSystem = resolve(root, "packages/web-design-system/design-system.css");
-for (const target of ["plugins/mission-control/design-system.css", "plugins/git-diff-review/web/design-system.css"]) {
-  await copyFile(designSystem, resolve(root, target));
-}
+await copyFile(designSystem, resolve(root, "plugins/git-diff-review/web/design-system.css"));
 // Minifying drops the packages' license comments, so the licenses of every package in a bundle ship beside it.
 async function writeNotices(result: Bun.BuildOutput, target: string) {
   const packages = new Map<string, string>();
@@ -33,6 +32,7 @@ const app = await Bun.build({
   minify: true,
   metafile: true,
   define: { "process.env.NODE_ENV": '"production"' },
+  plugins: [tailwind],
 });
 if (!app.success) throw new AggregateError(app.logs, "Could not bundle Mission Control's page");
 await writeNotices(app, "plugins/mission-control/app.LICENSES.txt");
@@ -61,6 +61,7 @@ const review = await Bun.build({
   format: "esm",
   splitting: true,
   metafile: true,
+  plugins: [tailwind],
   define: { "process.env.NODE_ENV": '"production"' },
 });
 if (!review.success) throw new AggregateError(review.logs, "Could not read the review page's packages");

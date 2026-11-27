@@ -1,12 +1,20 @@
-import { useRef, useState } from "react";
-import { Dialog, FormControl, Select, TextInput, Textarea } from "@primer/react";
-import { GitBranchIcon } from "@primer/octicons-react";
+import { useState } from "react";
+import { GitBranchIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Kbd } from "@/components/ui/kbd";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
 import { useBoard } from "./store.jsx";
 
-// Submits on ⌘↩ or Ctrl↩ from anywhere in the form, unless a field already handled the key.
 const submitOnCommandEnter = submit => e => {
   if (!e.defaultPrevented && e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); }
 };
+const closer = onClose => open => { if (!open) onClose(); };
 
 export function NewWorktreeDialog({ after, prompt: initial, onClose }) {
   const { view, actions } = useBoard();
@@ -14,48 +22,53 @@ export function NewWorktreeDialog({ after, prompt: initial, onClose }) {
   const [prompt, setPrompt] = useState(initial || "");
   const [branch, setBranch] = useState("");
   const [parent, setParent] = useState(after || "");
-  const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState(false);
-  const promptField = useRef(null), branchField = useRef(null);
+  const [busy, setBusy] = useState(false);
   const submit = async () => {
     const text = prompt.trim(), name = branch.trim();
     if (busy) return;
-    if (!text && !name) { setMissing(true); branchField.current?.focus(); return; }
+    if (!text && !name) { setMissing(true); document.getElementById("nw-branch")?.focus(); return; }
     setBusy(true);
     try { await actions.createWorktree({ branch: name, prompt: text, after: parent }); onClose(); }
     catch { setBusy(false); }
   };
   return (
-    <Dialog title="New worktree" subtitle={project.name} width="large" initialFocusRef={promptField} onClose={onClose}
-      footerButtons={[{ content: "Cancel", onClick: onClose }, { content: "Create worktree", buttonType: "primary", loading: busy, onClick: submit }]}>
-      <div className="dialog-form" onKeyDown={submitOnCommandEnter(submit)}>
-        <FormControl>
-          <FormControl.Label>Prompt</FormControl.Label>
-          <Textarea ref={promptField} block rows={5} resize="vertical" value={prompt} onChange={e => { setPrompt(e.target.value); setMissing(false); }}
-            placeholder="What should change, and why? Its omp plans this first and you review the plan in its terminal." />
-          <FormControl.Caption>Optional. With a prompt its omp starts there in plan mode; ⌘↩ creates the worktree</FormControl.Caption>
-        </FormControl>
-        <div className="dialog-row">
-          <FormControl>
-            <FormControl.Label>Branch</FormControl.Label>
-            <TextInput ref={branchField} block className="mono" leadingVisual={GitBranchIcon} value={branch} autoComplete="off" spellCheck={false}
-              placeholder={prompt.trim() ? "feature/… from the prompt" : "feature/my-change"} validationStatus={missing ? "error" : undefined}
-              onChange={e => { setBranch(e.target.value); setMissing(false); }}
-              onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); submit(); } }} />
-            {missing
-              ? <FormControl.Validation variant="error">Give it a branch name or a prompt</FormControl.Validation>
-              : <FormControl.Caption>Optional with a prompt: named from it</FormControl.Caption>}
-          </FormControl>
-          <FormControl>
-            <FormControl.Label>After</FormControl.Label>
-            <Select block value={parent} onChange={e => setParent(e.target.value)}>
-              <Select.Option value="">None, from {project.defaultBranch}</Select.Option>
-              {view.worktrees.filter(w => w.branch).map(w => <Select.Option key={w.key} value={w.key}>{w.key}</Select.Option>)}
-            </Select>
-            <FormControl.Caption>Branches from that checkout's branch, nests under it and depends on it</FormControl.Caption>
-          </FormControl>
-        </div>
-      </div>
+    <Dialog defaultOpen onOpenChange={closer(onClose)}>
+      <DialogContent className="sm:max-w-2xl" onKeyDown={submitOnCommandEnter(submit)}>
+        <DialogHeader><DialogTitle>New worktree</DialogTitle><DialogDescription>{project.name}</DialogDescription></DialogHeader>
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="nw-prompt">Prompt</FieldLabel>
+            <Textarea id="nw-prompt" autoFocus rows={5} className="min-h-28" value={prompt} onChange={e => { setPrompt(e.target.value); setMissing(false); }}
+              placeholder="What should change, and why? Its omp plans this first and you review the plan in its terminal." />
+            <FieldDescription>Optional. With a prompt its omp starts there in plan mode</FieldDescription>
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field data-invalid={missing || undefined}>
+              <FieldLabel htmlFor="nw-branch">Branch</FieldLabel>
+              <InputGroup>
+                <InputGroupAddon><GitBranchIcon /></InputGroupAddon>
+                <InputGroupInput id="nw-branch" className="font-mono" value={branch} autoComplete="off" spellCheck={false} aria-invalid={missing || undefined}
+                  placeholder={prompt.trim() ? "feature/… from the prompt" : "feature/my-change"}
+                  onChange={e => { setBranch(e.target.value); setMissing(false); }} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); submit(); } }} />
+              </InputGroup>
+              {missing ? <FieldError>Give it a branch name or a prompt</FieldError> : <FieldDescription>Optional with a prompt: named from it</FieldDescription>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="nw-after">After</FieldLabel>
+              <NativeSelect id="nw-after" className="w-full" value={parent} onChange={e => setParent(e.target.value)}>
+                <NativeSelectOption value="">None, from {project.defaultBranch}</NativeSelectOption>
+                {view.worktrees.filter(w => w.branch).map(w => <NativeSelectOption key={w.key} value={w.key}>{w.key}</NativeSelectOption>)}
+              </NativeSelect>
+              <FieldDescription>Branches from that checkout's branch and depends on it</FieldDescription>
+            </Field>
+          </div>
+        </FieldGroup>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={submit} disabled={busy}>{busy ? <Spinner /> : null}Create worktree<span className="ml-1 flex gap-0.5 opacity-70"><Kbd>⌘</Kbd><Kbd>↩</Kbd></span></Button>
+        </DialogFooter>
+      </DialogContent>
     </Dialog>
   );
 }
@@ -65,25 +78,28 @@ export function TagRulesDialog({ onClose }) {
   const project = view.project;
   const [text, setText] = useState(() => project.tagRules.map(r => `${r.pattern} ${r.tags.join(" ")}`).join("\n"));
   const [busy, setBusy] = useState(false);
-  const field = useRef(null);
   const submit = async () => {
+    if (busy) return;
     const rules = text.split("\n").map(l => l.trim().split(/\s+/)).filter(([pattern]) => pattern).map(([pattern, ...tags]) => ({ pattern, tags }));
     setBusy(true);
     try { await actions.setTagRules(rules); onClose(); }
     catch { setBusy(false); }
   };
   return (
-    <Dialog title="Tag rules" subtitle={project.name} initialFocusRef={field} onClose={onClose}
-      footerButtons={[{ content: "Cancel", onClick: onClose }, { content: "Save", buttonType: "primary", loading: busy, onClick: submit }]}>
-      <div className="dialog-form" onKeyDown={submitOnCommandEnter(submit)}>
-        <p className="dialog-text">Worktrees carry the tags of every rule matching their branch name or their folder name.</p>
-        <FormControl>
-          <FormControl.Label>Rules</FormControl.Label>
-          <Textarea ref={field} block rows={6} resize="vertical" className="mono" value={text} spellCheck={false} onChange={e => setText(e.target.value)}
+    <Dialog defaultOpen onOpenChange={closer(onClose)}>
+      <DialogContent className="sm:max-w-lg" onKeyDown={submitOnCommandEnter(submit)}>
+        <DialogHeader>
+          <DialogTitle>Tag rules</DialogTitle>
+          <DialogDescription>Worktrees carry the tags of every rule matching their branch name or their folder name.</DialogDescription>
+        </DialogHeader>
+        <Field>
+          <FieldLabel htmlFor="tag-rules">Rules</FieldLabel>
+          <Textarea id="tag-rules" autoFocus rows={6} className="font-mono" value={text} spellCheck={false} onChange={e => setText(e.target.value)}
             placeholder={"feature/nutrition-* nutrition\n*onboarding* onboarding ui"} />
-          <FormControl.Caption>One per line: a pattern, then its tags. * matches anything, ? one character; case is ignored</FormControl.Caption>
-        </FormControl>
-      </div>
+          <FieldDescription>One per line: a pattern, then its tags. * matches anything, ? one character; case is ignored</FieldDescription>
+        </Field>
+        <DialogFooter><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={submit} disabled={busy}>{busy ? <Spinner /> : null}Save</Button></DialogFooter>
+      </DialogContent>
     </Dialog>
   );
 }
@@ -94,7 +110,6 @@ export function ScriptsDialog({ onClose }) {
   const [setup, setSetup] = useState(project.setupScript || "");
   const [teardown, setTeardown] = useState(project.teardownScript || "");
   const [busy, setBusy] = useState(false);
-  const field = useRef(null);
   const submit = async () => {
     if (busy) return;
     setBusy(true);
@@ -103,20 +118,19 @@ export function ScriptsDialog({ onClose }) {
   };
   const onEnter = e => { if (e.key === "Enter") { e.preventDefault(); submit(); } };
   return (
-    <Dialog title="Scripts" subtitle={project.name} initialFocusRef={field} onClose={onClose}
-      footerButtons={[{ content: "Cancel", onClick: onClose }, { content: "Save", buttonType: "primary", loading: busy, onClick: submit }]}>
-      <div className="dialog-form">
-        <p className="dialog-text">Run with bash in a worktree: setup after New worktree creates it, teardown before Remove worktree deletes it. Your createWorktree and removeWorktree commands get their paths instead.</p>
-        <FormControl>
-          <FormControl.Label>Setup script</FormControl.Label>
-          <TextInput ref={field} block className="mono" value={setup} placeholder="None" autoComplete="off" spellCheck={false} onChange={e => setSetup(e.target.value)} onKeyDown={onEnter} />
-        </FormControl>
-        <FormControl>
-          <FormControl.Label>Teardown script</FormControl.Label>
-          <TextInput block className="mono" value={teardown} placeholder="None" autoComplete="off" spellCheck={false} onChange={e => setTeardown(e.target.value)} onKeyDown={onEnter} />
-        </FormControl>
-        <p className="dialog-text">Paths may start with ~. Leave a field empty for none; a value equal to the default in config.json keeps following it.</p>
-      </div>
+    <Dialog defaultOpen onOpenChange={closer(onClose)}>
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Scripts</DialogTitle>
+          <DialogDescription>Run with bash in a worktree: setup after New worktree creates it, teardown before Remove worktree deletes it.</DialogDescription>
+        </DialogHeader>
+        <FieldGroup>
+          <Field><FieldLabel htmlFor="setup-script">Setup script</FieldLabel><Input id="setup-script" autoFocus className="font-mono" value={setup} placeholder="None" autoComplete="off" spellCheck={false} onChange={e => setSetup(e.target.value)} onKeyDown={onEnter} /></Field>
+          <Field><FieldLabel htmlFor="teardown-script">Teardown script</FieldLabel><Input id="teardown-script" className="font-mono" value={teardown} placeholder="None" autoComplete="off" spellCheck={false} onChange={e => setTeardown(e.target.value)} onKeyDown={onEnter} /></Field>
+          <FieldDescription>Paths may start with ~. Leave a field empty for none; a value equal to the default in config.json keeps following it.</FieldDescription>
+        </FieldGroup>
+        <DialogFooter><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={submit} disabled={busy}>{busy ? <Spinner /> : null}Save</Button></DialogFooter>
+      </DialogContent>
     </Dialog>
   );
 }

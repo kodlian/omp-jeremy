@@ -21,7 +21,7 @@ Restart omp, then run `/review` in a session. Update with `omp plugin marketplac
 
 ### Local development
 
-The plugin lives in the `plugins/git-diff-review` directory of the marketplace repository and shares `packages/integrations` (terminal, theme and font detection) and `packages/web-design-system` (tokens, reset and controls) through a Bun workspace:
+The plugin lives in the `plugins/git-diff-review` directory of the marketplace repository and shares `packages/integrations` (terminal, theme and font detection) and `packages/web-design-system` (tokens, reset and shadcn components) through a Bun workspace:
 
 ```sh
 git clone https://github.com/kodlian/omp-jeremy.git && cd omp-jeremy
@@ -32,7 +32,7 @@ omp plugin link plugins/git-diff-review
 
 `omp plugin link` symlinks the plugin directory into `~/.omp/plugins/node_modules`, so edits apply in place.
 
-`bun run build` copies the shared stylesheet to `web/design-system.css`. The copy is committed, so marketplace installs serve it from the plugin itself without building or reaching into the rest of the repository.
+`bun run build` bundles the page, with the shared shadcn components, theme and tokens, into `web/dist`. The bundle is committed, so marketplace installs serve it from the plugin itself without building or reaching into the rest of the repository.
 
 Check it's loaded with `omp plugin list`; remove it with `omp plugin uninstall omp-git-diff-review`.
 
@@ -41,7 +41,7 @@ Check it's loaded with `omp plugin list`; remove it with `omp plugin uninstall o
 | Changed | Needed |
 |---|---|
 | `web/*` | `bun run build`, then ⌘R in the review tab |
-| `packages/web-design-system/design-system.css` | `bun run build` from the repository root, then ⌘R in the review tab |
+| `packages/web-design-system/*` | `bun run build` from the repository root, then ⌘R in the review tab |
 | `src/*` | restart omp and run `/review` again |
 
 When the browser needs newer server functionality, the review tab shows a restart warning. ⌘R reloads the browser code, not the running omp extension.

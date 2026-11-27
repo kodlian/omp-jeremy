@@ -1,9 +1,11 @@
-import { Button, TextInput } from "@primer/react";
-import { CheckIcon, ChevronDownIcon, ChevronRightIcon, CommentIcon, FileDirectoryFillIcon, FileDirectoryIcon, FileDirectoryOpenFillIcon, SearchIcon } from "@primer/octicons-react";
+import { Check, ChevronDown, ChevronRight, Folder, FolderOpen, MessageSquare, Search } from "lucide-react";
+import { Button } from "omp-web-design-system/ui/button";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "omp-web-design-system/ui/input-group";
 import { memo, useEffect, useMemo, useRef } from "react";
 import { useReview, useStore } from "./context.jsx";
 import { splitPath } from "./dom.js";
 import { filterFiles, noMatch, orderedFiles, reviewFiles, side, treeEntries, viewedKey } from "./model.js";
+import { GHOST } from "./ui.js";
 
 export function Sidebar() {
   const loading = useStore((s) => s.loading);
@@ -23,33 +25,38 @@ function FileFilter() {
   const filter = useStore((s) => s.filter);
   const tree = useStore((s) => s.tree);
   return (
-    <TextInput
-      id="file-filter"
-      className="search"
-      block
-      size="small"
-      leadingVisual={SearchIcon}
-      placeholder="Filter files"
-      aria-label="Filter files"
-      autoComplete="off"
-      spellCheck={false}
-      value={filter}
-      onChange={(e) => review.setFilter(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && filter) {
-          e.preventDefault();
-          e.stopPropagation();
-          review.setFilter("");
-        } else if (e.key === "Enter" || e.key === "ArrowDown") {
-          const first = orderedFiles(review.state)[0];
-          if (first) {
+    <InputGroup className="search">
+      <InputGroupAddon>
+        <Search />
+      </InputGroupAddon>
+      <InputGroupInput
+        id="file-filter"
+        placeholder="Filter files"
+        aria-label="Filter files"
+        autoComplete="off"
+        spellCheck={false}
+        value={filter}
+        onChange={(e) => review.setFilter(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && filter) {
             e.preventDefault();
-            review.diff?.select(first.path, { focusList: true });
+            e.stopPropagation();
+            review.setFilter("");
+          } else if (e.key === "Enter" || e.key === "ArrowDown") {
+            const first = orderedFiles(review.state)[0];
+            if (first) {
+              e.preventDefault();
+              review.diff?.select(first.path, { focusList: true });
+            }
           }
-        }
-      }}
-      trailingAction={<TextInput.Action icon={FileDirectoryIcon} aria-label="Group by folder" aria-pressed={tree} className={tree ? "toggle on" : "toggle"} onClick={() => review.setTree(!tree)} />}
-    />
+        }}
+      />
+      <InputGroupAddon align="inline-end">
+        <InputGroupButton size="icon-xs" aria-label="Group by folder" aria-pressed={tree} className={tree ? "toggle on" : "toggle"} onClick={() => review.setTree(!tree)}>
+          <Folder />
+        </InputGroupButton>
+      </InputGroupAddon>
+    </InputGroup>
   );
 }
 
@@ -117,7 +124,7 @@ function FileList() {
       <div className="empty-state">
         <strong>Couldn’t read changes</strong>
         <pre>{error}</pre>
-        <Button size="small" onClick={() => review.refresh()}>
+        <Button variant="outline" size="sm" onClick={() => review.refresh()}>
           Try again
         </Button>
       </div>
@@ -162,7 +169,7 @@ function FileList() {
           <span>
             {hidden} renamed or unchanged file{hidden === 1 ? "" : "s"} hidden
           </span>
-          <Button size="small" variant="invisible" onClick={() => review.setHideUnchanged(false)}>
+          <Button variant="ghost" size="sm" className={GHOST} onClick={() => review.setHideUnchanged(false)}>
             Show
           </Button>
         </div>
@@ -184,8 +191,8 @@ const DirRow = memo(function DirRow({ dir, name, depth, collapsed }) {
       style={{ paddingLeft: 4 + depth * 10 }}
       onClick={() => review.setDirCollapsed(dir, !collapsed)}
     >
-      {collapsed ? <ChevronRightIcon size={12} /> : <ChevronDownIcon size={12} />}
-      {collapsed ? <FileDirectoryFillIcon size={14} /> : <FileDirectoryOpenFillIcon size={14} />}
+      {collapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+      {collapsed ? <Folder size={14} /> : <FolderOpen size={14} />}
       <span className="dir-name">{name}</span>
     </div>
   );
@@ -212,13 +219,13 @@ const FileRow = memo(function FileRow({ file, tree, depth, selected, viewed, com
       <span className="spacer" />
       {comments ? (
         <span className="row-badge" title={`${comments} comment${comments === 1 ? "" : "s"}`}>
-          <CommentIcon size={12} />
+          <MessageSquare size={12} />
           {comments}
         </span>
       ) : null}
       {viewed ? (
         <span className="row-viewed" title="Viewed">
-          <CheckIcon size={12} />
+          <Check size={12} />
         </span>
       ) : null}
       <span className="stats">

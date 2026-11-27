@@ -1,30 +1,32 @@
 # omp-web-design-system
 
-Shared look for the plugin web pages: `design-system.css` with the tokens, reset and utilities the Mission Control page and the Review page have in common, `primer-theme.css` with [Primer](https://primer.style)'s themes and omp's fonts on its tokens, `omp-colors.css` putting omp's terminal colors on Primer's tokens, and `toasts.jsx`.
+Shared shadcn/ui components and Tailwind v4 theme for the Mission Control and Review web pages.
 
-## Delivery
+## Stack
 
-`bun run build` from the repository root copies `design-system.css` to `plugins/mission-control/design-system.css` and `plugins/git-diff-review/web/design-system.css`; the copies are committed, so each plugin serves `/design-system.css` from its own directory and installs without building. Pages link `design-system.css`, then their bundled CSS, then their own CSS, then the runtime `/appearance.css`, so plugin styles and the terminal theme override them. Edit only these files; never the copies.
+- React 19
+- shadcn/ui base-nova components backed by Base UI
+- Tailwind CSS v4, bundled by Bun through `bun-plugin-tailwind`
+- Lucide icons
+- Sonner toasts
 
-Both pages are React apps on Primer React. Each imports `primer-theme.css` into its bundle, wraps itself in Primer's `ThemeProvider` and keeps its `colorMode` in step with the `color-scheme` of `/appearance.css`. The Review page also imports `omp-colors.css`, so it takes the terminal theme's colors; Mission Control keeps Primer's own palette and points the tokens below at it. React, Primer React and the octicons are pinned to the same exact versions in every plugin, so the workspace installs one copy of each.
+The `ui` directory is the component source. `components.json` records the shadcn style and aliases used when adding components. Domain components such as worktree cards and diff rows stay in their plugin.
 
-## Tokens
+## Theme
 
-| Group | Variables |
-|---|---|
-| Color | `--bg` `--fg` `--muted` `--faint` `--accent` `--accent-fg` `--accent-soft` `--add` `--remove` `--warning` `--merged` `--cyan` |
-| Surfaces | `--surface` `--surface-2` `--raised` (`--surface-solid` alias) `--line` `--line-strong` `--hover` `--shadow` |
-| Shape | `--radius-sm` 4px, `--radius` 6px, `--radius-lg` 10px |
-| Type | `--font-size` (from `--terminal-font-size`, else 12px), `--ui-font-size`, `--font-size-sm`, `--font-size-xs`, `--font-size-lg`, `--code-font-size-sm`, `--line-height` (from `--terminal-line-height`), `--mono` and `--ui` (from `--terminal-font`) |
-| Density | `--control-h`, derived from `--ui-font-size` |
+`theme.css` defines the neutral light and dark palettes and semantic Tailwind utilities. Its internal variables use the `--ui-` prefix so they do not collide with omp appearance variables such as `--accent`.
 
-A page that sets `--font-size` or `--ui-font-size` resizes text and controls together.
+`omp-colors.css` maps the runtime terminal palette onto the shared semantic theme for surfaces that should match the terminal. Mission Control uses the neutral shadcn palette; Review imports this mapping.
+
+`design-system.css` retains the shared terminal tokens, reset and non-component utilities used by the code-rendered diff. Review serves its generated copy as a plain stylesheet so CSS optimization cannot fold its runtime `color-mix()` tokens. New React controls use shadcn components rather than its legacy control classes.
 
 ## Components
 
-- Reset: box sizing, `[hidden]`, page font and colors, form element inheritance, focus rings, links, selection, placeholders and scrollbars.
-- Utilities: `.icon`, `.spacer`, `.mono`, `.muted`, `.add`, `.remove`, `.spin`, `kbd`.
-- Controls are Primer React components, themed by `primer-theme.css`.
-- `ToastProvider` and `useToast()` from `omp-web-design-system/toasts`: `toast(content, error)` shows a Primer `Banner` in a stack at the bottom of the page; errors stay longer.
+Import components by name:
 
-Domain components such as menus, cards and diff rows stay in each plugin.
+```jsx
+import { Button } from "omp-web-design-system/ui/button";
+import { Toaster } from "omp-web-design-system/ui/sonner";
+```
+
+Use `cn` from `omp-web-design-system/utils` when merging conditional Tailwind classes.

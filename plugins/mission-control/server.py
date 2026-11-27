@@ -1330,7 +1330,7 @@ def appearance_css(project: str) -> str:
 
 # --- HTTP ------------------------------------------------------------------------
 
-STATIC_ASSETS = {"/design-system.css", "/app.js", "/app.css"}
+STATIC_ASSETS = {"/app.js", "/app.css"}
 SERVER: Optional["Server"] = None
 REPLY = threading.local()
 

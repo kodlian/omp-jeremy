@@ -1,8 +1,6 @@
-import { BaseStyles, ThemeProvider } from "@primer/react";
 import { createRoot } from "react-dom/client";
-import { ToastProvider } from "omp-web-design-system/toasts";
-import "omp-web-design-system/primer-theme.css";
-import "omp-web-design-system/omp-colors.css";
+import { Toaster } from "omp-web-design-system/ui/sonner";
+import "./styles.css";
 import { App } from "./App.jsx";
 import { ReviewProvider } from "./context.jsx";
 import { createReview } from "./review.js";
@@ -18,15 +16,10 @@ document.getElementById("appearance").addEventListener("load", () => {
 
 function Root() {
   return (
-    <ThemeProvider colorMode={useScheme()}>
-      <BaseStyles className="app">
-        <ToastProvider>
-          <ReviewProvider review={review}>
-            <App />
-          </ReviewProvider>
-        </ToastProvider>
-      </BaseStyles>
-    </ThemeProvider>
+    <ReviewProvider review={review}>
+      <App />
+      <Toaster theme={useScheme()} position="bottom-center" />
+    </ReviewProvider>
   );
 }
 

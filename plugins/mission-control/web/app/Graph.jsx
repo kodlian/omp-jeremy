@@ -1,19 +1,24 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AnchoredOverlay, Button, ButtonGroup, Checkbox, FormControl, IconButton } from "@primer/react";
-import { QuestionIcon, ScreenFullIcon, XIcon, ZoomInIcon, ZoomOutIcon } from "@primer/octicons-react";
+import { CircleHelpIcon, MaximizeIcon, XIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Separator } from "@/components/ui/separator";
 import { useBoard } from "./store.jsx";
 import { isBusy, needsYou, upstreamOf, worktreeName } from "./model.js";
-import { WorktreeNode } from "./Card.jsx";
 import { NODE_H, NODE_W, PORT_X, SPAWN_MIN, edge, fitCamera, folderBoxes, halfDash, layout, placeMissing, spread } from "./graph.js";
+import { Tip } from "./parts.jsx";
+import { WorktreeNode } from "./Card.jsx";
 
 const edgeKey = l => l.from + "\n" + l.to;
-// The camera zoomed by `factor` around the view point (sx, sy).
 const zoomAt = (c, sx, sy, factor) => {
   const zoom = Math.min(2, Math.max(0.15, c.zoom * factor));
   return { zoom, x: sx - (sx - c.x) * zoom / c.zoom, y: sy - (sy - c.y) * zoom / c.zoom };
 };
 
-// A free canvas of the project's checkouts: drag to place them, connect a prerequisite to what depends on it, spawn new ones off a node.
+// The dependency canvas; node places persist in the project.
 export function Graph({ trees: matching, filtered }) {
   const { view, openKey, setOpenKey, actions } = useBoard();
   const [hideDone, setHideDone] = useState(false);
@@ -24,7 +29,6 @@ export function Graph({ trees: matching, filtered }) {
   const [selected, setSelected] = useState(null);
   const [ghost, setGhost] = useState(null);
   const [preview, setPreview] = useState(null);
-  const [help, setHelp] = useState(false);
   const root = useRef(null), gesture = useRef(null), first = useRef(true), nodes = useRef(new Map());
   const [observer] = useState(() => new ResizeObserver(entries => setHeights(h => {
     let next = null;
@@ -45,7 +49,6 @@ export function Graph({ trees: matching, filtered }) {
   const placeOf = key => local.get(key) || positions?.[key] || null;
   const heightOf = key => heights.get(key) || NODE_H;
   const measured = key => nodes.current.get(key)?.offsetHeight || NODE_H;
-
   // Shows `places` at once and saves them; the server's copy replaces them once saved.
   const save = async (places, reset = false) => {
     const entries = Object.entries(places);
@@ -63,7 +66,6 @@ export function Graph({ trees: matching, filtered }) {
   };
   const zoomBy = factor => { const el = root.current; setCamera(c => zoomAt(c, el.clientWidth / 2, el.clientHeight / 2, factor)); };
 
-  // New checkouts get a place; the first render with nodes also untangles saved places that overlap now, then fits.
   useLayoutEffect(() => {
     const placed = placeMissing(trees, placeOf, measured);
     save(placed);
@@ -75,11 +77,10 @@ export function Graph({ trees: matching, filtered }) {
     fit(true, key => moved[key] || at(key));
   });
 
-  // Scrolling zooms around the pointer; React's wheel listener is passive, so this one is added by hand.
   useEffect(() => {
     const el = root.current;
     const onWheel = e => {
-      if (e.target.closest(".graph-controls, .graph-zoom")) return;
+      if (e.target.closest("[data-graph-ui]")) return;
       e.preventDefault();
       const r = el.getBoundingClientRect();
       setCamera(c => zoomAt(c, e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0015)));
@@ -102,7 +103,6 @@ export function Graph({ trees: matching, filtered }) {
       else return;
       e.preventDefault();
     };
-    // Capture phase: an Escape here deselects the dependency before the page's Escape closes the panel.
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
   });
@@ -117,7 +117,6 @@ export function Graph({ trees: matching, filtered }) {
     return { x: side === "out" ? p.x + NODE_W - PORT_X : p.x + PORT_X, y: p.y + heightOf(key) / 2 };
   };
   const nodeAt = e => document.elementFromPoint(e.clientX, e.clientY)?.closest(".graph-node")?.dataset.key;
-  // Opens New worktree for a node at `p`, after `from` when given, with an outline where it will go.
   const createAt = (p, from) => {
     const at = { x: Math.round(p.x - PORT_X), y: Math.round(p.y - NODE_H / 2) };
     const opened = actions.newWorktree({ after: from, onCreated: key => save({ [key]: at }), onClosed: () => setGhost(null) });
@@ -125,9 +124,9 @@ export function Graph({ trees: matching, filtered }) {
   };
 
   // MARK: gestures
-  // Events from Primer's overlays reach here through their portal; only the canvas's own start a gesture.
+  // Base UI's popups reach here through their portal; only the canvas's own events start a gesture.
   const onPointerDown = e => {
-    if (e.button !== 0 || !root.current.contains(e.target) || e.target.closest(".graph-controls, .graph-zoom, .graph-edge, .graph-edge-x")) return;
+    if (e.button !== 0 || !root.current.contains(e.target) || e.target.closest("[data-graph-ui], .graph-edge")) return;
     const port = e.target.closest("[data-port]"), node = e.target.closest(".graph-node");
     if (!port && e.target.closest(":is(a, button, input, [role=button]):not(.card-open)")) return;
     const p = point(e);
@@ -164,8 +163,8 @@ export function Graph({ trees: matching, filtered }) {
     setPreview(null);
     setGhost(null);
     if (root.current.hasPointerCapture(e.pointerId)) root.current.releasePointerCapture(e.pointerId);
-    if (g.kind === "node" && g.moved) save({ [g.key]: g.to });
     if (cancelled) return;
+    if (g.kind === "node" && g.moved) save({ [g.key]: g.to });
     if (g.kind === "node" && !g.moved) setOpenKey(g.key);
     else if (g.kind === "pan" && !g.moved) { setSelected(null); setOpenKey(null); }
     else if (g.kind === "connect") {
@@ -174,10 +173,9 @@ export function Graph({ trees: matching, filtered }) {
       else if (!target && g.side === "out" && Math.hypot(p.x - g.start.x, p.y - g.start.y) > SPAWN_MIN) createAt(p, g.key);
     }
   };
-  // Pointer capture makes the root every click's target, so what was double-clicked is looked up under the pointer.
   const onDoubleClick = e => {
     const hit = document.elementFromPoint(e.clientX, e.clientY);
-    if (!root.current.contains(hit) || hit.closest(".graph-node, .graph-controls, .graph-zoom, .graph-edge, .graph-edge-x")) return;
+    if (!root.current.contains(hit) || hit.closest(".graph-node, [data-graph-ui], .graph-edge")) return;
     const p = point(e);
     createAt({ x: p.x - NODE_W / 2 + PORT_X, y: p.y });
   };
@@ -190,21 +188,21 @@ export function Graph({ trees: matching, filtered }) {
   const mid = selectedLink ? (() => { const a = portAt(selectedLink.from, "out"), b = portAt(selectedLink.to, "in"); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; })() : null;
   const boxes = folderBoxes(trees, placeOf, heightOf), boxed = new Set(boxes.flatMap(b => b.members));
   return (
-    <div className="graph" ref={root} onPointerDown={onPointerDown} onPointerMove={onPointerMove}
+    <div className="graph relative min-w-0 flex-1 touch-none overflow-hidden" ref={root} onPointerDown={onPointerDown} onPointerMove={onPointerMove}
       onPointerUp={e => finish(e, false)} onPointerCancel={e => finish(e, true)} onDoubleClick={onDoubleClick}>
-      <div className="graph-world" style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})` }}>
+      <div className="absolute top-0 left-0 origin-top-left" style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})` }}>
         {boxes.map(b => (
-          <div key={b.folder} className="graph-group" style={{ transform: `translate(${b.x}px, ${b.y}px)`, width: b.width, height: b.height }}>
-            <span className="graph-group-h">{b.folder}</span>
+          <div key={b.folder} className="pointer-events-none absolute top-0 left-0 rounded-xl border bg-foreground/[0.025]" style={{ transform: `translate(${b.x}px, ${b.y}px)`, width: b.width, height: b.height }}>
+            <span className="block h-7 truncate px-3 pt-1.5 text-xs font-medium text-muted-foreground">{b.folder}</span>
           </div>
         ))}
-        <svg className="graph-lines" aria-hidden={links.length ? undefined : true}>
+        <svg className="absolute size-px overflow-visible" aria-hidden={links.length ? undefined : true}>
           {links.map(l => {
             const from = view.byKey.get(l.from), key = edgeKey(l), d = edge(portAt(l.from, "out"), portAt(l.to, "in"));
             const started = from.column === "pr";
             return (
               <g key={key} className="graph-edge" data-complete={from.column === "done" || undefined} data-active={(from.agents || []).some(isBusy) || undefined}
-                data-selected={key === selected || undefined} data-path={edgePath(l)} data-made={l.madeFrom || undefined}>
+                data-selected={key === selected || undefined} data-path={edgePath(l)}>
                 <path className="edge-line" d={d} ref={el => { if (el) el.style.strokeDasharray = started ? halfDash(el.getTotalLength()) : ""; }} />
                 <path className="edge-hit" d={d} role="button" tabIndex={0} aria-label={`${worktreeName(view.byKey.get(l.to))} depends on ${worktreeName(from)}`}
                   onClick={() => setSelected(key)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelected(key); } }} />
@@ -217,41 +215,43 @@ export function Graph({ trees: matching, filtered }) {
           const p = placeOf(w.key);
           return <GraphNode key={w.key} w={w} x={p?.x ?? 0} y={p?.y ?? 0} placed={!!p} boxed={boxed.has(w.key)} hasIn={hasIn.has(w.key)} hasOut={hasOut.has(w.key)} register={register} />;
         })}
-        {ghost ? <div className="graph-ghost" style={{ transform: `translate(${ghost.at.x}px, ${ghost.at.y}px)`, width: NODE_W, height: NODE_H }}>{ghost.text}</div> : null}
+        {ghost ? (
+          <div className="pointer-events-none absolute top-0 left-0 flex items-center justify-center rounded-lg border-2 border-dashed border-info bg-info/10 p-2 text-center font-medium text-info"
+            style={{ transform: `translate(${ghost.at.x}px, ${ghost.at.y}px)`, width: NODE_W, height: NODE_H }}>{ghost.text}</div>
+        ) : null}
         {mid ? (
-          <div className="graph-edge-x" style={{ transform: `translate(${mid.x}px, ${mid.y}px) translate(-50%, -50%) scale(${1 / camera.zoom})` }}>
-            <IconButton icon={XIcon} aria-label="Remove the dependency" description="Remove the dependency (Delete)" size="small" onClick={() => remove(selectedLink)} />
+          <div className="absolute top-0 left-0 z-10" data-graph-ui style={{ transform: `translate(${mid.x}px, ${mid.y}px) translate(-50%, -50%) scale(${1 / camera.zoom})` }}>
+            <Tip label="Remove the dependency (Delete)"><Button variant="outline" size="icon-sm" className="rounded-full shadow-sm" aria-label="Remove the dependency" onClick={() => remove(selectedLink)}><XIcon /></Button></Tip>
           </div>
         ) : null}
       </div>
-      <div className="graph-controls">
-        <Button size="small" onClick={() => { const places = layout(trees, measured); save(places, true); fit(true, key => places[key]); }}>Auto-layout</Button>
-        <FormControl layout="horizontal">
-          <Checkbox checked={hideDone} onChange={e => setHideDone(e.target.checked)} />
-          <FormControl.Label>Hide done</FormControl.Label>
-        </FormControl>
-        <AnchoredOverlay open={help} onOpen={() => setHelp(true)} onClose={() => setHelp(false)} side="outside-bottom" align="start"
-          renderAnchor={props => <IconButton {...props} icon={QuestionIcon} aria-label="How the graph works" variant="invisible" size="small" />}>
-          <p className="graph-help">Drag the background to pan and scroll to zoom. Drag a worktree to move it, or a handle onto another worktree to connect them. Drag a right handle onto empty space, or double-click it, for a new worktree.</p>
-        </AnchoredOverlay>
+      <div data-graph-ui className="absolute top-3 left-4 z-20 flex items-center gap-2 rounded-lg border bg-popover p-1 pr-2 text-popover-foreground shadow-sm">
+        <Button variant="ghost" size="sm" onClick={() => { const places = layout(trees, measured); save(places, true); fit(true, key => places[key]); }}>Auto-layout</Button>
+        <Separator orientation="vertical" className="h-4" />
+        <Label className="gap-2 px-1 font-normal"><Checkbox checked={hideDone} onCheckedChange={setHideDone} />Hide done</Label>
+        <Popover>
+          <PopoverTrigger render={<Button variant="ghost" size="icon-xs" aria-label="How the graph works" />}><CircleHelpIcon /></PopoverTrigger>
+          <PopoverContent align="start" className="w-80 text-sm text-pretty">
+            Drag the background to pan and scroll to zoom. Drag a worktree to move it, or a handle onto another worktree to connect them. Drag a right handle onto empty space, or double-click it, for a new worktree.
+          </PopoverContent>
+        </Popover>
       </div>
-      <ButtonGroup className="graph-zoom">
-        <IconButton icon={ZoomOutIcon} aria-label="Zoom out" size="small" onClick={() => zoomBy(1 / 1.25)} />
-        <IconButton icon={ZoomInIcon} aria-label="Zoom in" size="small" onClick={() => zoomBy(1.25)} />
-        <IconButton icon={ScreenFullIcon} aria-label="Fit all" size="small" onClick={() => fit(false)} />
+      <ButtonGroup data-graph-ui className="absolute right-4 bottom-4 z-20 shadow-sm">
+        <Tip label="Zoom out"><Button variant="outline" size="icon-sm" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.25)}><ZoomOutIcon /></Button></Tip>
+        <Tip label="Zoom in"><Button variant="outline" size="icon-sm" aria-label="Zoom in" onClick={() => zoomBy(1.25)}><ZoomInIcon /></Button></Tip>
+        <Tip label="Fit all"><Button variant="outline" size="icon-sm" aria-label="Fit all" onClick={() => fit(false)}><MaximizeIcon /></Button></Tip>
       </ButtonGroup>
-      {trees.length ? null : <p className="graph-empty">{filtered ? "No matching worktrees. Change the filter to see them." : "No checkouts in this project."}</p>}
+      {trees.length ? null : <p className="pointer-events-none absolute top-1/2 left-1/2 max-w-sm -translate-1/2 text-center text-muted-foreground">{filtered ? "No matching worktrees. Change the filter to see them." : "No checkouts in this project."}</p>}
     </div>
   );
 }
 
-// The ports take the color of what the checkout's omps are doing.
 const nodeState = w => (w.agents || []).some(needsYou) ? "needs" : (w.agents || []).some(isBusy) ? "running" : w.column === "done" ? "done" : undefined;
 
 const GraphNode = memo(function GraphNode({ w, x, y, placed, boxed, hasIn, hasOut, register }) {
   const ref = useCallback(el => el ? register(w.key, el) : undefined, [register, w.key]);
   return (
-    <div className="graph-node" data-key={w.key} data-state={nodeState(w)} ref={ref}
+    <div className="graph-node absolute top-0 left-0 select-none" data-key={w.key} data-state={nodeState(w)} ref={ref}
       style={{ transform: `translate(${x}px, ${y}px)`, width: NODE_W, visibility: placed ? undefined : "hidden" }}>
       <WorktreeNode w={w} folder={!boxed} />
       <span className="graph-port" data-port="in" data-connected={hasIn || undefined} aria-hidden="true" title="Drag onto a checkout this one depends on" />

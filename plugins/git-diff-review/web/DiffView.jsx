@@ -1,10 +1,12 @@
-import { Button, Spinner } from "@primer/react";
-import { ArrowRightIcon, CommentIcon, CopyIcon } from "@primer/octicons-react";
+import { ArrowRight, Copy, MessageSquare } from "lucide-react";
+import { Button } from "omp-web-design-system/ui/button";
+import { Spinner } from "omp-web-design-system/ui/spinner";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { DiffSlots } from "./Cards.jsx";
 import { useReview, useStore } from "./context.jsx";
 import { createDiff } from "./diff.js";
 import { filteredFiles, noMatch } from "./model.js";
+import { GHOST, PRIMARY } from "./ui.js";
 
 export function DiffView() {
   const review = useReview();
@@ -40,13 +42,17 @@ function SelectionToolbar({ ref }) {
   const review = useReview();
   return (
     <div className="sel-toolbar" hidden ref={ref}>
-      <Button size="small" variant="invisible" leadingVisual={CommentIcon} title="Comment (c)" onClick={() => review.diff.openComposer()}>
+      <Button variant="ghost" size="sm" className={GHOST} title="Comment (c)" onClick={() => review.diff.openComposer()}>
+        <MessageSquare data-icon="inline-start" />
         Comment
       </Button>
-      <Button size="small" variant="invisible" leadingVisual={ArrowRightIcon} title="Insert the reference into the omp prompt" onClick={() => review.diff.pasteSelection()}>
+      <Button variant="ghost" size="sm" className={GHOST} title="Insert the reference into the omp prompt" onClick={() => review.diff.pasteSelection()}>
+        <ArrowRight data-icon="inline-start" />
         Add to prompt
       </Button>
-      <Button size="small" variant="invisible" leadingVisual={CopyIcon} aria-label="Copy reference (⌘C)" title="Copy reference (⌘C)" onClick={() => review.diff.copySelection()} />
+      <Button variant="ghost" size="icon-sm" className={GHOST} aria-label="Copy reference (⌘C)" title="Copy reference (⌘C)" onClick={() => review.diff.copySelection()}>
+        <Copy />
+      </Button>
     </div>
   );
 }
@@ -72,7 +78,7 @@ function DiffEmpty() {
   } else if (loading) {
     body = (
       <>
-        <Spinner size="small" />
+        <Spinner />
         <span>Loading…</span>
       </>
     );
@@ -81,7 +87,7 @@ function DiffEmpty() {
       <>
         <strong>Not a git repository</strong>
         <span>Initialize one to review every file here and track changes as your agent edits.</span>
-        <Button size="small" variant="primary" onClick={() => review.send({ type: "init" })}>
+        <Button size="sm" className={PRIMARY} onClick={() => review.send({ type: "init" })}>
           Initialize git repository
         </Button>
       </>

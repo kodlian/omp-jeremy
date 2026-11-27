@@ -1,62 +1,95 @@
 import { Fragment, useSyncExternalStore } from "react";
-import { ActionList, ActionMenu, Button, IconButton, IssueLabelToken, Label, LinkButton, ProgressBar, RelativeTime, Spinner, StateLabel, VisuallyHidden } from "@primer/react";
 import {
-  AgentIcon, AlertIcon, BellIcon, CheckIcon, ClockIcon, CommentIcon, DotFillIcon, EyeClosedIcon, EyeIcon, FileDiffIcon, FileIcon, GitCommitIcon,
-  GitPullRequestIcon, KebabHorizontalIcon, LinkIcon, MoonIcon, PersonIcon, PlayIcon, QuestionIcon, TasklistIcon, TerminalIcon, ToolsIcon, TrashIcon, XIcon,
-} from "@primer/octicons-react";
+  BellIcon, BotIcon, CheckIcon, CircleHelpIcon, ClockIcon, DotIcon, EllipsisIcon, EyeIcon, EyeOffIcon, FileDiffIcon, FileTextIcon,
+  FolderIcon, GitMergeIcon, GitPullRequestClosedIcon, GitPullRequestDraftIcon, GitPullRequestIcon, LinkIcon, ListTodoIcon,
+  MessageSquareIcon, MoonIcon, PlayIcon, TerminalIcon, Trash2Icon, TriangleAlertIcon, UserIcon, WrenchIcon, XIcon,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { Spinner } from "@/components/ui/spinner";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
+  DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 import { useBoard } from "./store.jsx";
-import { agentInfo, agentLines, ago, columnTitle, elapsed, needsYou, plural, prStatus, subagentLines, waitText, worktreeName } from "./model.js";
+import { agentInfo, agentLines, ago, columnTitle, elapsed, needsYou, plural, subagentLines, waitText, worktreeName } from "./model.js";
+
+// MARK: folders
+export const decodeGroup = v => v !== "0";
+export const encodeGroup = v => v ? "1" : "0";
+export function groupByFolder(list) {
+  const groups = new Map();
+  for (const w of list) groups.set(w.folder || "", [...(groups.get(w.folder || "") || []), w]);
+  return [...groups].sort(([a], [b]) => (a === "") === (b === "") ? a.localeCompare(b) : a === "" ? -1 : 1);
+}
+export function FolderHeading({ folder, count, sub = false }) {
+  return (
+    <h2 className={cn("flex items-center gap-2", sub ? "text-xs text-muted-foreground" : "text-[13px] font-medium")}>
+      <FolderIcon className="size-3.5 text-muted-foreground" />{folder || "Top level"}<Badge variant="secondary" className="tabular-nums">{count}</Badge>
+    </h2>
+  );
+}
 
 // MARK: columns
-const COLUMN_GLYPH = {
+const GLYPH = {
   planning: <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeDasharray="2.2 2.2" />,
-  waiting: <><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M6.6 6v4M9.4 6v4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></>,
+  waiting: <><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M6.6 6v4M9.4 6v4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></>,
   doing: <><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M8 4.5a3.5 3.5 0 0 1 0 7z" fill="currentColor" /></>,
   uncommitted: <><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" /><circle cx="8" cy="8" r="2" fill="currentColor" /></>,
   paused: <><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M8 4.5a3.5 3.5 0 1 1-3.5 3.5H8z" fill="currentColor" /></>,
   pr: <><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" /><circle cx="8" cy="8" r="3.5" fill="currentColor" /></>,
   idle: <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" />,
-  done: <><circle cx="8" cy="8" r="7" fill="currentColor" /><path d="M5 8.2l2 2 4-4.2" fill="none" stroke="var(--bgColor-default)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></>,
+  done: <><circle cx="8" cy="8" r="7" fill="currentColor" /><path d="M5 8.2l2 2 4-4.2" fill="none" stroke="var(--background)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></>,
 };
-// The column's glyph; `label` names the column where no column heading does.
+const GLYPH_COLOR = { waiting: "text-foreground", doing: "text-attention", uncommitted: "text-severe", pr: "text-info", idle: "text-muted-foreground/50", done: "text-done" };
 export const ColumnGlyph = ({ id, label = false }) => (
-  <svg className="col-glyph" data-col={id} viewBox="0 0 16 16" width="14" height="14" {...(label ? { role: "img", "aria-label": columnTitle(id) } : { "aria-hidden": true })}>
-    {label ? <title>{columnTitle(id)}</title> : null}{COLUMN_GLYPH[id]}
+  <svg viewBox="0 0 16 16" className={cn("size-3.5 shrink-0 text-muted-foreground", GLYPH_COLOR[id])} {...(label ? { role: "img", "aria-label": columnTitle(id) } : { "aria-hidden": true })}>
+    {label ? <title>{columnTitle(id)}</title> : null}{GLYPH[id]}
   </svg>
 );
-export const ColumnLabel = ({ id, children }) => <span className="col-label"><ColumnGlyph id={id} />{children ?? columnTitle(id)}</span>;
+export const ColumnLabel = ({ id }) => <span className="inline-flex items-center gap-1.5 font-medium whitespace-nowrap"><ColumnGlyph id={id} />{columnTitle(id)}</span>;
 
 // MARK: clock
 const ticker = { listeners: new Set(), timer: 0 };
 function subscribe(fn) {
   ticker.listeners.add(fn);
   ticker.timer ||= setInterval(() => ticker.listeners.forEach(l => l()), 1000);
-  return () => {
-    ticker.listeners.delete(fn);
-    if (!ticker.listeners.size) { clearInterval(ticker.timer); ticker.timer = 0; }
-  };
+  return () => { ticker.listeners.delete(fn); if (!ticker.listeners.size) { clearInterval(ticker.timer); ticker.timer = 0; } };
 }
 const second = () => Math.floor(Date.now() / 1000);
-export function Elapsed({ since }) {
-  useSyncExternalStore(subscribe, second);
-  return <span className="num">{elapsed(since)}</span>;
+const Num = ({ children }) => <span className="font-normal text-muted-foreground tabular-nums">{children}</span>;
+export function Elapsed({ since }) { useSyncExternalStore(subscribe, second); return <Num>{elapsed(since)}</Num>; }
+export const TimeAgo = ({ at }) => <time dateTime={at} title={new Date(at).toLocaleString()}>{ago(at)}</time>;
+
+// MARK: tooltips
+export function Tip({ label, children }) {
+  return <Tooltip><TooltipTrigger render={children} /><TooltipContent>{label}</TooltipContent></Tooltip>;
 }
-// "6h ago", updating itself, with the date on hover.
-export const TimeAgo = ({ at }) => <RelativeTime date={new Date(at)} formatStyle="narrow" className="num" />;
+export function IconAction({ icon: Icon, label, onClick, href, size = "icon-xs", loading = false }) {
+  const button = href
+    ? <Button variant="ghost" size={size} aria-label={label} nativeButton={false} render={<a href={href} target="_blank" rel="noopener" />}><Icon /></Button>
+    : <Button variant="ghost" size={size} aria-label={label} onClick={onClick} disabled={loading}>{loading ? <Spinner /> : <Icon />}</Button>;
+  return <Tip label={label}>{button}</Tip>;
+}
 
 // MARK: status
-const MARK = { waiting: ClockIcon, plan: FileIcon, asleep: MoonIcon, dot: DotFillIcon, none: DotFillIcon };
-// A state from `worktreeStatus` or `agentInfo`: what needs you as a label, the rest as a line in its color, with its clock while an omp runs.
+const MARK = { waiting: ClockIcon, plan: FileTextIcon, asleep: MoonIcon, dot: DotIcon, none: DotIcon };
+const TONE = { busy: "text-info", idle: "text-success", faint: "font-normal text-muted-foreground" };
 export function StatusLine({ info }) {
   const Mark = MARK[info.mark];
   return (
-    <div className="status" data-tone={info.tone} title={info.title}>
+    <div className="flex min-w-0 items-center gap-1.5 text-[13px] whitespace-nowrap" title={info.title}>
       {info.tone === "needs"
-        ? <Label variant="attention" size="large">{info.mark === "plan" ? <FileIcon size={12} /> : <BellIcon size={12} />}{info.text}</Label>
-        : <>{info.mark === "busy" ? <Spinner size="small" srText={null} className="status-spin" /> : <Mark size={12} />}<span className="status-text">{info.text}</span></>}
+        ? <Badge className="border-attention/40 bg-attention/15 text-attention">{info.mark === "plan" ? <FileTextIcon /> : <BellIcon />}{info.text}</Badge>
+        : <span className={cn("flex min-w-0 items-center gap-1.5 font-medium", TONE[info.tone])}>
+            {info.mark === "busy" ? <Spinner className="size-3.5" /> : <Mark className="size-3.5 shrink-0" />}<span className="truncate">{info.text}</span>
+          </span>}
       {info.since ? <Elapsed since={info.since} /> : null}
-      {info.at ? <TimeAgo at={info.at} /> : null}
-      {info.count > 1 ? <span className="num">{plural(info.count, "omp")}</span> : null}
+      {info.at ? <Num>{info.mark === "asleep" ? "· active " : ""}<TimeAgo at={info.at} /></Num> : null}
+      {info.count > 1 ? <Num>{plural(info.count, "omp")}</Num> : null}
     </div>
   );
 }
@@ -64,53 +97,49 @@ export function StatusLine({ info }) {
 export function TodoBar({ todo }) {
   if (!todo?.total) return null;
   return (
-    <div className="todo" title={`${todo.done} of ${todo.total} to-dos done`}>
-      <ProgressBar className="todo-bar" progress={Math.round(todo.done / todo.total * 100)} barSize="small" aria-label={`${todo.done} of ${todo.total} to-dos done`} />
-      <span className="num">{todo.done}/{todo.total}</span>
+    <div className="flex items-center gap-2" title={`${todo.done} of ${todo.total} to-dos done`}>
+      <Progress value={Math.round(todo.done / todo.total * 100)} className="flex-1" aria-label="To-dos done" />
+      <Num>{todo.done}/{todo.total}</Num>
     </div>
   );
 }
 
 // MARK: agent lines
-const LINE_ICON = { asks: QuestionIcon, todo: TasklistIcon, says: CommentIcon, step: ToolsIcon, you: PersonIcon, agent: AgentIcon };
-// One line of what an omp is on, for a card: its icon names the kind.
+const LINE_ICON = { asks: CircleHelpIcon, todo: ListTodoIcon, says: MessageSquareIcon, step: WrenchIcon, you: UserIcon, agent: BotIcon };
 export function AgentLine({ line }) {
   const Icon = LINE_ICON[line.kind];
   return (
-    <div className="line" data-tone={line.tone} title={`${line.label}: ${line.text}`}>
-      <Icon size={12} aria-label={line.label} />
-      <span className="line-text">{line.kind === "agent" ? <><span className="mono">{line.label}</span> {line.text}</> : line.text}</span>
+    <div className={cn("flex min-w-0 items-center gap-1.5 text-muted-foreground", line.tone === "attention" && "text-attention")} title={`${line.label}: ${line.text}`}>
+      <Icon className="size-3.5 shrink-0" aria-label={line.label} />
+      <span className="truncate">{line.kind === "agent" ? <><span className="text-foreground">{line.label}</span> {line.text}</> : line.text}</span>
     </div>
   );
 }
-// Every line of what an omp is on, for the panel: labelled and whole.
 export function AgentDetails({ lines }) {
   if (!lines.length) return null;
   return (
-    <dl className="agent-lines">
+    <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1.5">
       {lines.map((line, i) => {
         const Icon = LINE_ICON[line.kind];
         return (
           <Fragment key={i}>
-            <dt><Icon size={12} />{line.kind === "agent" ? <span className="mono">{line.label}</span> : line.label}</dt>
-            <dd data-tone={line.tone}>{line.text}</dd>
+            <dt className="flex h-lh items-center gap-1.5 text-muted-foreground"><Icon className="size-3.5" />{line.label}</dt>
+            <dd className={cn("line-clamp-4 break-words", line.tone === "attention" && "text-attention")}>{line.text}</dd>
           </Fragment>
         );
       })}
     </dl>
   );
 }
-
-// One omp among those running in a checkout: its session, terminal, state, progress and every line of what it is on.
 export function AgentBlock({ w, a }) {
-  const { view, actions } = useBoard();
+  const { view, actions, pending } = useBoard();
   const status = <StatusLine info={agentInfo(a, view)} />;
+  const loading = pending.has(`open:${w.path}`);
   return (
-    <div className="agent" data-needs={needsYou(a) || undefined}>
-      <div className="agent-h">
-        {a.title ? <span className="agent-title" title={a.title}>{a.title}</span> : status}
-        <IconButton icon={TerminalIcon} aria-label="Open its terminal" variant="invisible" size="small" disabled={!a.terminal}
-          description={a.terminal ? "Bring this omp's terminal forward" : "Mission Control doesn't know its terminal yet"} onClick={() => actions.openTerminal(w, a)} />
+    <div className={cn("flex flex-col gap-2 rounded-lg border bg-background/40 p-3", needsYou(a) && "border-attention/40 bg-attention/10")}>
+      <div className="flex min-w-0 items-center gap-2">
+        {a.title ? <span className="flex-1 truncate font-medium" title={a.title}>{a.title}</span> : <div className="flex-1">{status}</div>}
+        <IconAction icon={TerminalIcon} label={a.terminal ? "Bring this omp's terminal forward" : "Its terminal isn't known yet"} loading={loading} onClick={() => actions.openTerminal(w, a)} />
       </div>
       {a.title ? status : null}
       <TodoBar todo={a.todo} />
@@ -119,162 +148,119 @@ export function AgentBlock({ w, a }) {
   );
 }
 
-// "Waiting for" what holds it, else "Builds on" its prerequisites once all are Done; nothing without either.
 export function DepsLine({ w }) {
   const { view } = useBoard();
-  const names = keys => keys.map((k, i) => <Fragment key={k}>{i ? ", " : ""}<span className="mono">{k}</span></Fragment>);
+  const names = keys => keys.map((k, i) => <Fragment key={k}>{i ? ", " : ""}<span className="font-medium text-foreground">{k}</span></Fragment>);
   const waiting = w.waitingFor || [];
-  if (waiting.length) return <div className="line" title={waitText(view, waiting)}><ClockIcon size={12} /><span className="line-text">Waiting for {names(waiting.map(view.titleOf))}</span></div>;
+  if (waiting.length) return <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground" title={waitText(view, waiting)}><ClockIcon className="size-3.5 shrink-0" /><span className="truncate">Waiting for {names(waiting.map(view.titleOf))}</span></div>;
   const pre = view.prerequisites(w);
   if (!pre.length || pre.some(x => x.column !== "done")) return null;
   return (
-    <div className="line" title={`Builds on ${pre.map(worktreeName).join(", ")}, all done`}>
-      <LinkIcon size={12} /><span className="line-text">Builds on {names(pre.map(worktreeName))}</span><CheckIcon size={12} className="ok" />
+    <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+      <LinkIcon className="size-3.5 shrink-0" /><span className="truncate">Builds on {names(pre.map(worktreeName))}</span><CheckIcon className="size-3.5 text-success" />
     </div>
   );
 }
 
 // MARK: git and pull request
-const CHECKS = { passing: [CheckIcon, "success", "Checks pass"], failing: [XIcon, "danger", "Checks fail"], pending: [DotFillIcon, "attention", "Checks running"] };
+const PR = {
+  open: [GitPullRequestIcon, "text-success"],
+  draft: [GitPullRequestDraftIcon, "text-muted-foreground"],
+  merged: [GitMergeIcon, "text-done"],
+  closed: [GitPullRequestClosedIcon, "text-destructive"],
+};
+const CHECKS = { passing: [CheckIcon, "text-success", "Checks pass"], failing: [XIcon, "text-destructive", "Checks fail"], pending: [DotIcon, "text-attention", "Checks running"] };
 export function PrState({ pr }) {
-  const [Check, tone, checkText] = CHECKS[pr.checks] || [];
+  const [Icon, tone] = PR[pr.state] || PR.open, [Check, checkTone, checkText] = CHECKS[pr.checks] || [];
   return (
-    <a className="pr" href={pr.url} target="_blank" rel="noopener" title={`${pr.state} pull request into ${pr.base}: ${pr.title}`}>
-      <StateLabel status={prStatus(pr)} size="small">#{pr.number}</StateLabel>
-      {Check ? <span className="fact" data-tone={tone} title={checkText}><Check size={12} /><VisuallyHidden>{checkText}</VisuallyHidden></span> : null}
-      {pr.review === "changes_requested" ? <span className="fact" data-tone="attention" title="Changes requested"><FileDiffIcon size={12} /><VisuallyHidden>Changes requested</VisuallyHidden></span> : null}
-      {pr.conflicts ? <span className="fact" data-tone="danger" title="Conflicts"><AlertIcon size={12} /><VisuallyHidden>Conflicts</VisuallyHidden></span> : null}
-      {pr.unresolved > 0 ? <span className="fact" title={plural(pr.unresolved, "unresolved comment")}><CommentIcon size={12} />{pr.unresolved}</span> : null}
+    <a className="relative z-10 inline-flex items-center gap-1.5 text-muted-foreground hover:underline" href={pr.url} target="_blank" rel="noopener" title={`${pr.state} pull request into ${pr.base}: ${pr.title}`}>
+      <span className="inline-flex items-center gap-1"><Icon className={cn("size-3.5", tone)} />#{pr.number}</span>
+      {Check ? <Check className={cn("size-3.5", checkTone)} aria-label={checkText} /> : null}
+      {pr.review === "changes_requested" ? <FileDiffIcon className="size-3.5 text-attention" aria-label="Changes requested" /> : null}
+      {pr.conflicts ? <TriangleAlertIcon className="size-3.5 text-destructive" aria-label="Conflicts" /> : null}
+      {pr.unresolved > 0 ? <span className="inline-flex items-center gap-1 text-muted-foreground"><MessageSquareIcon className="size-3.5" />{pr.unresolved}</span> : null}
     </a>
   );
 }
 
-function Fact({ icon: Icon, tone, label, children }) {
-  return <span className="fact" data-tone={tone} title={label}><Icon size={12} />{children}<VisuallyHidden> {label}</VisuallyHidden></span>;
-}
-// GitHub's five squares: up to one per changed line, green for the added share and red for the removed, grey for the rest.
-function DiffBar({ added, removed }) {
-  const colored = Math.min(5, added + removed);
-  const green = Math.min(Math.max(Math.round(colored * added / (added + removed)), added ? 1 : 0), removed ? colored - 1 : colored);
-  return <span className="diffbar" aria-hidden="true">{Array.from({ length: 5 }, (_, i) => <span key={i} data-kind={i < green ? "add" : i < colored ? "remove" : undefined} />)}</span>;
-}
-// A checkout's git facts in one order everywhere: size, uncommitted files, commits, files when asked, the newest commit's age.
-export function GitFacts({ git, files = false }) {
+const Fact = ({ label, className, children }) => <Tip label={label}><span className={cn("whitespace-nowrap tabular-nums", className)}>{children}</span></Tip>;
+export function GitFacts({ git, skipAge = false }) {
   if (!git) return null;
+  const diff = git.added || git.removed;
   return (
-    <>
-      {git.added || git.removed ? (
-        <span className="diffstat" title={`${git.added} lines added, ${git.removed} removed`}>
-          <span className="add">+{git.added}</span> <span className="remove">−{git.removed}</span><DiffBar added={git.added} removed={git.removed} />
+    <div className="@container flex w-full flex-col gap-1.5">
+      {diff ? (
+        <span className="inline-flex items-center gap-1.5 text-xs tabular-nums" title={`${git.added} lines added, ${git.removed} removed, in ${plural(git.files, "file")} that differ from where this branch left its base`}>
+          <span className="text-success">+{git.added}</span><span className="text-destructive">−{git.removed}</span>
         </span>
       ) : null}
-      {git.dirty ? <Fact icon={FileDiffIcon} tone="attention" label="uncommitted">{git.dirty}</Fact> : null}
-      {git.commits ? <Fact icon={GitCommitIcon} label={git.commits === 1 ? "commit" : "commits"}>{git.commits}</Fact> : null}
-      {files && git.files ? <Fact icon={FileIcon} label={git.files === 1 ? "file changed" : "files changed"}>{git.files}</Fact> : null}
-      <CommitAge last={git.last} />
-    </>
+      <div className="flex flex-nowrap items-center gap-x-3 empty:hidden">
+        {git.dirty ? <Fact label={`${plural(git.dirty, "file")} with changes not yet committed (changed, staged or untracked)`} className="text-attention">{git.dirty} uncommitted</Fact> : null}
+        {git.commits ? <Fact label={`${plural(git.commits, "commit")} on this branch since it left its base`}>{plural(git.commits, "commit")} ahead</Fact> : null}
+        {skipAge ? null : <span className="ml-auto"><CommitAge last={git.last} /></span>}
+      </div>
+    </div>
   );
 }
-// How long ago the newest commit landed, its subject on hover.
-export function CommitAge({ last }) {
-  return last ? <Fact icon={ClockIcon} label={`since the newest commit: ${last.subject}`}><TimeAgo at={last.at} /></Fact> : null;
-}
+export const CommitAge = ({ last }) => last ? <Fact label={`Newest commit on this branch: ${last.subject}`}><span className="hidden @min-[22rem]:inline">last commit </span><TimeAgo at={last.at} /></Fact> : null;
 
 const TAG_COLORS = ["#0075ca", "#008672", "#7057ff", "#d876e3", "#d73a4a", "#e99695", "#fbca04", "#0e8a16"];
-// A tag's color, the same for the same name everywhere.
 export const tagColor = tag => TAG_COLORS[[...tag].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % TAG_COLORS.length];
-// A worktree's tags in their colors; `onRemove` lets its own tags go, a tag rule's stay.
-export function TagLabels({ w, onRemove }) {
+export function TagBadge({ tag, onRemove, ...props }) {
+  return (
+    <Badge variant="outline" {...props}>
+      <span className="size-2 rounded-full" style={{ background: tagColor(tag) }} />{tag}
+      {onRemove ? <button type="button" className="-mr-1 rounded-full opacity-60 hover:opacity-100" aria-label={`Remove ${tag}`} onClick={onRemove}><XIcon className="size-3" /></button> : null}
+    </Badge>
+  );
+}
+export function TagBadges({ w, onRemove }) {
   const own = new Set(w.ownTags || []);
-  return (w.tags || []).map(t => (
-    <IssueLabelToken key={t} text={t} fillColor={tagColor(t)} title={own.has(t) ? undefined : "From a tag rule (project settings)"}
-      onRemove={onRemove && own.has(t) ? () => onRemove(t) : undefined} />
-  ));
+  return (w.tags || []).map(t => <TagBadge key={t} tag={t} title={own.has(t) ? undefined : "From a tag rule"} onRemove={onRemove && own.has(t) ? () => onRemove(t) : undefined} />);
 }
 
 // MARK: actions
-// The same actions on every card and in the panel, from the actions the server computed.
-function useWorktreeActions(w) {
+export function useWorktreeActions(w) {
   const { actions, pending } = useBoard();
-  const a = w.actions || {}, busy = op => pending.has(`${op}:${w.path}`);
-  const list = [{ id: "open", label: "Open terminal", icon: TerminalIcon, title: "Bring forward a terminal in this checkout", onClick: () => actions.openTerminal(w), loading: busy("open") }];
-  if (a.pr === "open" && w.pr) list.push({ id: "pr", label: `PR #${w.pr.number}`, icon: GitPullRequestIcon, title: `Open pull request #${w.pr.number} into ${w.pr.base}: ${w.pr.title}`, href: w.pr.url });
-  else if (a.pr === "create") list.push({ id: "pr", label: "Create PR", icon: GitPullRequestIcon, title: `Push ${w.branch} and open a pull request into ${w.base}`, onClick: () => actions.createPr(w), loading: busy("pr") });
-  if (a.resume) list.push({ id: "resume", label: "Resume", icon: PlayIcon, title: `Reopen its omp session in a new terminal; last active ${ago(w.agent.at)}`, onClick: () => actions.resume(w), loading: busy("resume") });
+  const a = w.actions || {};
+  const list = [{ id: "open", label: "Open terminal", icon: TerminalIcon, loading: pending.has(`open:${w.path}`), onClick: () => actions.openTerminal(w) }];
+  if (a.pr === "open" && w.pr) list.push({ id: "pr", label: `PR #${w.pr.number}`, icon: GitPullRequestIcon, href: w.pr.url });
+  else if (a.pr === "create") list.push({ id: "pr", label: "Create PR", icon: GitPullRequestIcon, loading: pending.has(`pr:${w.path}`), onClick: () => actions.createPr(w) });
+  if (a.resume) list.push({ id: "resume", label: "Resume", icon: PlayIcon, loading: pending.has(`resume:${w.path}`), onClick: () => actions.resume(w) });
   return list;
 }
-
-export function CardActions({ w }) {
-  const list = useWorktreeActions(w);
-  return (
-    <div className="card-actions">
-      {list.map(x => x.href
-        ? <IconButton key={x.id} as="a" href={x.href} target="_blank" rel="noopener" icon={x.icon} aria-label={x.label} description={x.title} variant="invisible" size="small" />
-        : <IconButton key={x.id} icon={x.icon} aria-label={x.label} description={x.title} variant="invisible" size="small" loading={x.loading} onClick={x.onClick} />)}
-      <MoreMenu w={w} />
-    </div>
-  );
-}
-
-export function PanelActions({ w }) {
-  const list = useWorktreeActions(w);
-  return (
-    <div className="p-actions">
-      {list.map(x => x.href
-        ? <LinkButton key={x.id} href={x.href} target="_blank" rel="noopener" leadingVisual={x.icon} size="small" title={x.title}>{x.label}</LinkButton>
-        : <Button key={x.id} leadingVisual={x.icon} size="small" title={x.title} loading={x.loading} onClick={x.onClick}>{x.label}</Button>)}
-      <MoreMenu w={w} variant="default" />
-    </div>
-  );
-}
-
-function MoreMenu({ w, variant = "invisible" }) {
-  const { view, actions, pending } = useBoard();
+export function MoreMenu({ w, variant = "ghost", size = "icon-xs" }) {
+  const { view, actions } = useBoard();
   const others = view.worktrees.filter(x => x.key !== w.key);
   const linked = new Set(view.prerequisites(w).map(x => x.key));
   const hidden = view.isHidden(w);
   return (
-    <ActionMenu>
-      <ActionMenu.Anchor>
-        <IconButton icon={KebabHorizontalIcon} aria-label="More actions" variant={variant} size="small" loading={pending.has(`remove:${w.path}`)} />
-      </ActionMenu.Anchor>
-      <ActionMenu.Overlay width="medium" align="end">
-        <ActionList>
-          <ActionList.Group>
-            <ActionList.GroupHeading>{worktreeName(w)}</ActionList.GroupHeading>
-            <ActionMenu>
-              <ActionMenu.Anchor>
-                <ActionList.Item>
-                  <ActionList.LeadingVisual><LinkIcon /></ActionList.LeadingVisual>
-                  Depends on…
-                  {linked.size ? <ActionList.TrailingVisual>{linked.size}</ActionList.TrailingVisual> : null}
-                </ActionList.Item>
-              </ActionMenu.Anchor>
-              <ActionMenu.Overlay width="medium">
-                <ActionList selectionVariant="multiple" aria-label={`${worktreeName(w)} depends on`}>
-                  {others.length ? others.map(x => (
-                    <ActionList.Item key={x.key} selected={linked.has(x.key)} onSelect={() => actions.setLink(x.key, w.key, !linked.has(x.key))}>
-                      {worktreeName(x)}<ActionList.Description variant="inline">{view.madeFrom(x.key, w.key) ? "made from" : columnTitle(x.column)}</ActionList.Description>
-                    </ActionList.Item>))
-                    : <ActionList.Item disabled>The project has no other checkout</ActionList.Item>}
-                </ActionList>
-              </ActionMenu.Overlay>
-            </ActionMenu>
-            {w.branch && !w.detached ? (
-              <ActionList.Item onSelect={() => actions.setHidden(w.branch, !hidden)}>
-                <ActionList.LeadingVisual>{hidden ? <EyeIcon /> : <EyeClosedIcon />}</ActionList.LeadingVisual>
-                {hidden ? "Show on the board" : "Hide from the board"}
-              </ActionList.Item>
-            ) : null}
-          </ActionList.Group>
-          <ActionList.Divider />
-          <ActionList.Item variant="danger" disabled={!w.actions?.remove} onSelect={() => actions.remove(w)}>
-            <ActionList.LeadingVisual><TrashIcon /></ActionList.LeadingVisual>
-            Remove worktree…
-            {w.actions?.remove ? null : <ActionList.Description variant="block">{w.main ? "The main checkout stays" : "End its omp to remove it"}</ActionList.Description>}
-          </ActionList.Item>
-        </ActionList>
-      </ActionMenu.Overlay>
-    </ActionMenu>
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant={variant} size={size} aria-label="More actions" />}><EllipsisIcon /></DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="truncate">{worktreeName(w)}</DropdownMenuLabel>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger><LinkIcon />Depends on…{linked.size ? <DropdownMenuShortcut>{linked.size}</DropdownMenuShortcut> : null}</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="max-h-80 w-72">
+              {others.length ? others.map(x => (
+                <DropdownMenuCheckboxItem key={x.key} checked={linked.has(x.key)} onCheckedChange={on => actions.setLink(x.key, w.key, on)}>
+                  <ColumnGlyph id={x.column} /><span className="truncate">{worktreeName(x)}</span>
+                  <span className="ml-auto shrink-0 text-xs text-muted-foreground">{view.madeFrom(x.key, w.key) ? "made from" : columnTitle(x.column)}</span>
+                </DropdownMenuCheckboxItem>
+              )) : <DropdownMenuItem disabled>The project has no other checkout</DropdownMenuItem>}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+          {w.branch && !w.detached ? (
+            <DropdownMenuItem onClick={() => actions.setHidden(w.branch, !hidden)}>{hidden ? <EyeIcon /> : <EyeOffIcon />}{hidden ? "Show on the board" : "Hide from the board"}</DropdownMenuItem>
+          ) : null}
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" disabled={!w.actions?.remove} onClick={() => actions.remove(w)}>
+          <Trash2Icon />
+          <span className="flex flex-col">Remove worktree…{w.actions?.remove ? null : <span className="text-xs text-muted-foreground">{w.main ? "The main checkout stays" : "End its omp to remove it"}</span>}</span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
