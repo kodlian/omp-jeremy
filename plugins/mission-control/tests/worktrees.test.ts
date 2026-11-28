@@ -11,7 +11,7 @@ type Agent = { id: string; title: string | null; state: string; step: string | n
 type Worktree = {
 	path: string; key: string; title: string; folder: string; project: string; branch: string | null; detached: string | null; main: boolean; base: string; column: string; landed: boolean; tags: string[]; dependsOn: string[]; waitingFor: string[];
 	git: { commits: number; dirty: number; last: { subject: string } | null } | null;
-	pr: { number: number; state: string; unresolved: number } | null;
+	pr: { number: number; state: string; at: string | null; unresolved: number } | null;
 	agent: { state: string; session: { id: string; file: string } | null };
 	agents: Agent[];
 	actions: { open: boolean; pr: string | null; resume: boolean; remove: boolean };
@@ -218,10 +218,11 @@ describe("Mission Control's checkouts", () => {
 		expect((await checkout(fresh)).tags).toEqual(["new"]);
 
 		writeFileSync(join(dir, "home", "gh-prs.json"), JSON.stringify([{ number: 5, state: "OPEN", url: "https://github.com/acme/repo/pull/5", title: "Work",
-			isDraft: false, headRefName: "work", baseRefName: "main", reviewDecision: "REVIEW_REQUIRED", mergeable: "MERGEABLE", statusCheckRollup: [] }]));
+			isDraft: false, headRefName: "work", baseRefName: "main", createdAt: "2026-01-02T03:04:05Z", mergedAt: null, closedAt: null,
+			reviewDecision: "REVIEW_REQUIRED", mergeable: "MERGEABLE", statusCheckRollup: [] }]));
 		writeFileSync(join(dir, "home", "gh-threads.json"), JSON.stringify({ data: { repository: { pullRequests: { nodes: [
 			{ headRefName: "work", reviewThreads: { nodes: [{ isResolved: false }, { isResolved: true }, { isResolved: false }] } }] } } } }));
-		expect(await checkout(work, (w) => w.pr !== null)).toMatchObject({ column: "pr", pr: { number: 5, state: "open", unresolved: 2 },
+		expect(await checkout(work, (w) => w.pr !== null)).toMatchObject({ column: "pr", pr: { number: 5, state: "open", at: "2026-01-02T03:04:05Z", unresolved: 2 },
 			actions: { pr: "open" } });
 		rmSync(join(dir, "home", "gh-prs.json"));
 	}, 90_000);
@@ -403,6 +404,18 @@ describe("Mission Control's checkouts", () => {
 		await api("PATCH", "/api/projects/positions", { id, reset: true });
 		expect((await api<State>("GET", "/api/state")).projects[0].positions).toEqual({});
 	}, 60_000);
+
+	test("Collapsed folders are kept per project for the page and the sidebar", async () => {
+		const id = (await api<State>("GET", "/api/state")).projects[0].id;
+		const fold = (folder: unknown, collapsed: unknown) => call("PATCH", "/api/projects/collapsed", { id, folder, collapsed });
+		await fold("feature", true);
+		await fold("bugfix", true);
+		await fold("feature", false);
+		expect((await api<State>("GET", "/api/state")).projects[0].collapsed).toEqual(["bugfix"]);
+		expect((await fold("", true)).status).toBe(400);
+		expect((await fold("bugfix", "yes")).status).toBe(400);
+		await fold("bugfix", false);
+	});
 
 	test("A worktree made from another checkout's branch depends on it; removing that link moves it to the top level, as cmux's sidebar does", async () => {
 		const id = (await api<State>("GET", "/api/state")).projects[0].id;

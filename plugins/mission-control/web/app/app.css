@@ -7,6 +7,78 @@
   }
 }
 
+/* MARK: progressive blur under frosted bars */
+.progressive-edge::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  height: 1.5rem;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+  background: linear-gradient(to bottom, color-mix(in oklch, var(--ui-background) 60%, transparent), transparent);
+  mask-image: linear-gradient(to bottom, black, transparent);
+}
+
+/* MARK: motion */
+:root {
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --lift-shadow: 0 4px 12px -6px rgb(0 0 0 / 40%);
+  --drag-shadow: 0 12px 28px -12px rgb(0 0 0 / 55%);
+}
+@keyframes rise {
+  from { opacity: 0; translate: 0 8px; scale: 0.98; }
+}
+@keyframes fade {
+  from { opacity: 0; }
+}
+@keyframes slide-in {
+  from { translate: 100% 0; }
+}
+@keyframes ping {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--ui-attention) 45%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 6px transparent; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Children of a `.cascade` rise in turn; `--group` offsets each group, the first six children step within it. */
+  .cascade > * {
+    --step: 6;
+    animation: rise 320ms var(--ease-out) backwards;
+    animation-delay: calc(var(--group, 0) * 60ms + var(--step) * 45ms);
+    transition: translate 150ms, box-shadow 150ms;
+    &:nth-child(1) { --step: 0; }
+    &:nth-child(2) { --step: 1; }
+    &:nth-child(3) { --step: 2; }
+    &:nth-child(4) { --step: 3; }
+    &:nth-child(5) { --step: 4; }
+    &:nth-child(6) { --step: 5; }
+    &:hover { translate: 0 -1px; box-shadow: var(--lift-shadow); }
+  }
+  .cascade[data-flat] > *:hover { translate: none; box-shadow: none; }
+
+  .graph-node > * {
+    animation: rise 360ms var(--ease-out) backwards;
+    animation-delay: calc(var(--order, 0) * 40ms);
+  }
+  .graph-node > :first-child { transition: scale 150ms, box-shadow 150ms, border-color 150ms; }
+  .graph-node[data-dragging] {
+    z-index: 5;
+    & > :first-child { scale: 1.02; box-shadow: var(--drag-shadow); cursor: grabbing; }
+  }
+  .graph-node[data-drop] > :first-child {
+    border-color: var(--ui-info);
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--ui-info) 30%, transparent);
+  }
+  .graph-edge { animation: fade 400ms ease-out 300ms backwards; }
+  .graph-port::after { transition: scale 120ms, background-color 120ms; }
+  .graph-port:hover::after { scale: 1.35; }
+
+  .panel-slot { animation: slide-in 240ms var(--ease-out); }
+  .attention-pulse { animation: ping 1.8s ease-out infinite; }
+  .truncated-tip { animation: fade 120ms ease-out; }
+}
+
 /* MARK: graph canvas */
 .graph {
   background-image: radial-gradient(color-mix(in oklch, var(--ui-foreground) 18%, transparent) 1px, transparent 1px);

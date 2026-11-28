@@ -10,7 +10,6 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { Kbd } from "@/components/ui/kbd";
-import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { useBoard } from "./store.jsx";
 import { columnTitle, worktreeName, worktreeStatus } from "./model.js";
@@ -21,10 +20,9 @@ export function Panel() {
   const w = view.byKey.get(openKey), status = worktreeStatus(w, view);
   const pre = view.prerequisites(w), after = view.dependents(w), agents = w.agents || [];
   return (
-    <aside className="panel flex w-(--panel-w,460px) shrink-0 flex-col border-l bg-card" aria-label={`${worktreeName(w)} details`}>
+    <aside className="panel mr-3 mb-3 flex w-(--panel-w,460px) shrink-0 flex-col overflow-hidden rounded-xl border bg-card shadow-lg" aria-label={`${worktreeName(w)} details`}>
       <header className="flex h-12 shrink-0 items-center gap-3 border-b px-4">
         <ColumnLabel id={w.column} />
-        <Separator orientation="vertical" className="h-4" />
         <StatusLine info={status} />
         <span className="flex-1" />
         <Tip label={<>Close <Kbd>Esc</Kbd></>}><Button variant="ghost" size="icon-sm" aria-label="Close" onClick={() => setOpenKey(null)}><XIcon /></Button></Tip>

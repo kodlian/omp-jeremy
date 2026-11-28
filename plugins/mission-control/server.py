@@ -353,9 +353,9 @@ class Store:
             saved = json.loads(BOARD_FILE.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             saved = {}
-        self.projects = [{"repo": p["repo"], "hidden": valid_hidden(p.get("hidden")), "tagRules": valid_tag_rules(p.get("tagRules")),
-                          "links": valid_links(p.get("links")), "positions": valid_positions(p.get("positions")),
-                          "tags": valid_own_tags(p.get("tags"))}
+        self.projects = [{"repo": p["repo"], "hidden": valid_hidden(p.get("hidden")), "collapsed": valid_hidden(p.get("collapsed")),
+                          "tagRules": valid_tag_rules(p.get("tagRules")), "links": valid_links(p.get("links")),
+                          "positions": valid_positions(p.get("positions")), "tags": valid_own_tags(p.get("tags"))}
                          for p in (saved.get("projects") if isinstance(saved, dict) else None) or []
                          if isinstance(p, dict) and isinstance(p.get("repo"), str)]
 
@@ -378,7 +378,8 @@ class Store:
             trees = [w for w in self.worktrees if w["project"] == pid]
             entry = {"id": pid, "name": os.path.basename(repo), "repo": repo, "defaultBranch": repo_default_branch(repo),
                      "live": any(r["project"] == pid and now - r["at"] < LIVE_SECONDS for r in self.reports.values()),
-                     "hidden": list(p["hidden"]), "tagRules": copy.deepcopy(p["tagRules"]), "links": project_links(p, trees),
+                     "hidden": list(p["hidden"]), "collapsed": list(p["collapsed"]), "tagRules": copy.deepcopy(p["tagRules"]),
+                     "links": project_links(p, trees),
                      "positions": copy.deepcopy(p["positions"]),
                      "tags": sorted({t for w in trees for t in w["tags"]})}
             try:
@@ -407,7 +408,7 @@ def remember_project(repo: str) -> Dict[str, Any]:
     """The registered project of the main checkout `repo`, registering it first (call under store.lock)."""
     found = registered_project(repo)
     if not found:
-        found = {"repo": repo, "hidden": [], "tagRules": [], "links": [], "positions": {}, "tags": {}}
+        found = {"repo": repo, "hidden": [], "collapsed": [], "tagRules": [], "links": [], "positions": {}, "tags": {}}
         store.projects.append(found)
         store.save_board()
     return found
@@ -473,6 +474,20 @@ def set_project_hidden(body: Dict[str, Any]) -> Dict[str, Any]:
     with store.lock:
         project = remember_project(listed_project(body.get("id"))["repo"])
         project["hidden"] = [b for b in project["hidden"] if b != branch] + ([branch] if hidden else [])
+        store.save_board()
+        listed = listed_project(body.get("id"))
+    hub.changed()
+    return {"ok": True, "project": listed}
+
+
+def set_project_collapsed(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Collapses a folder of the project's checkouts on the page and in the sidebar, or expands it again."""
+    folder, collapsed = body.get("folder"), body.get("collapsed")
+    if not isinstance(folder, str) or not folder.strip() or not isinstance(collapsed, bool):
+        raise ApiError(400, "Collapsing needs a folder and collapsed: true or false")
+    with store.lock:
+        project = remember_project(listed_project(body.get("id"))["repo"])
+        project["collapsed"] = [f for f in project["collapsed"] if f != folder] + ([folder] if collapsed else [])
         store.save_board()
         listed = listed_project(body.get("id"))
     hub.changed()
@@ -1109,7 +1124,7 @@ def remove_worktree(body: Dict[str, Any]) -> Dict[str, Any]:
 
 # --- pull requests ---------------------------------------------------------------
 
-PR_FIELDS = "number,state,url,title,isDraft,headRefName,baseRefName"
+PR_FIELDS = "number,state,url,title,isDraft,headRefName,baseRefName,createdAt,mergedAt,closedAt"
 CHECK_FAILED = {"FAILURE", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE"}
 REVIEW_THREADS_QUERY = """query($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
@@ -1134,7 +1149,8 @@ def pr_record(found: Dict[str, Any], detailed: bool) -> Dict[str, Any]:
     state = str(found["state"]).lower()
     if state == "open" and found.get("isDraft"):
         state = "draft"
-    record = {"number": found["number"], "state": state, "url": found["url"], "title": found["title"],
+    at = found.get("mergedAt") if state == "merged" else found.get("closedAt") if state == "closed" else found.get("createdAt")
+    record = {"number": found["number"], "state": state, "url": found["url"], "title": found["title"], "at": at or None,
               "base": found.get("baseRefName"), "review": None, "checks": None, "conflicts": False, "unresolved": 0}
     if detailed:
         record.update(review=str(found.get("reviewDecision") or "").lower() or None,
@@ -1369,6 +1385,7 @@ ROUTES = [
     ("POST", r"/api/projects", register_project),
     ("PATCH", r"/api/projects/scripts", set_project_scripts),
     ("PATCH", r"/api/projects/hidden", set_project_hidden),
+    ("PATCH", r"/api/projects/collapsed", set_project_collapsed),
     ("PATCH", r"/api/projects/tag-rules", set_project_tag_rules),
     ("PATCH", r"/api/projects/links", set_project_link),
     ("PATCH", r"/api/projects/positions", set_project_positions),

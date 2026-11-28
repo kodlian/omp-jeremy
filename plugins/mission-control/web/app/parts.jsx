@@ -1,6 +1,6 @@
 import { Fragment, useSyncExternalStore } from "react";
 import {
-  BellIcon, BotIcon, CheckIcon, CircleHelpIcon, ClockIcon, DotIcon, EllipsisIcon, EyeIcon, EyeOffIcon, FileDiffIcon, FileTextIcon,
+  BellIcon, BotIcon, CheckIcon, ChevronRightIcon, CircleHelpIcon, ClockIcon, DotIcon, EllipsisIcon, EyeIcon, EyeOffIcon, FileDiffIcon, FileTextIcon,
   FolderIcon, GitMergeIcon, GitPullRequestClosedIcon, GitPullRequestDraftIcon, GitPullRequestIcon, LinkIcon, ListTodoIcon,
   MessageSquareIcon, MoonIcon, PlayIcon, TerminalIcon, Trash2Icon, TriangleAlertIcon, UserIcon, WrenchIcon, XIcon,
 } from "lucide-react";
@@ -26,12 +26,21 @@ export function groupByFolder(list) {
   return [...groups].sort(([a], [b]) => (a === "") === (b === "") ? a.localeCompare(b) : a === "" ? -1 : 1);
 }
 export function FolderHeading({ folder, count, sub = false }) {
+  const { view, actions } = useBoard();
+  const collapsed = isFolderCollapsed(view.project, folder);
+  const label = <><FolderIcon className="size-3.5 text-muted-foreground" />{folder || "Top level"}<Badge variant="secondary" className="tabular-nums">{count}</Badge></>;
   return (
-    <h2 className={cn("flex items-center gap-2", sub ? "text-xs text-muted-foreground" : "text-[13px] font-medium")}>
-      <FolderIcon className="size-3.5 text-muted-foreground" />{folder || "Top level"}<Badge variant="secondary" className="tabular-nums">{count}</Badge>
+    <h2 className={cn("flex items-center", sub ? "text-xs text-muted-foreground" : "text-[13px] font-medium")}>
+      {folder ? (
+        <button type="button" className="-ml-1 flex items-center gap-2 rounded-md px-1 py-0.5 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+          aria-expanded={!collapsed} title={collapsed ? `Show ${folder}` : `Collapse ${folder}`} onClick={() => actions.setFolderCollapsed(folder, !collapsed)}>
+          <ChevronRightIcon className={cn("size-3.5 text-muted-foreground transition-transform", !collapsed && "rotate-90")} />{label}
+        </button>
+      ) : <span className="flex items-center gap-2">{label}</span>}
     </h2>
   );
 }
+export const isFolderCollapsed = (project, folder) => !!folder && (project?.collapsed || []).includes(folder);
 
 // MARK: columns
 const GLYPH = {
@@ -83,7 +92,7 @@ export function StatusLine({ info }) {
   return (
     <div className="flex min-w-0 items-center gap-1.5 text-[13px] whitespace-nowrap" title={info.title}>
       {info.tone === "needs"
-        ? <Badge className="border-attention/40 bg-attention/15 text-attention">{info.mark === "plan" ? <FileTextIcon /> : <BellIcon />}{info.text}</Badge>
+        ? <Badge className="attention-pulse border-attention/40 bg-attention/15 text-attention">{info.mark === "plan" ? <FileTextIcon /> : <BellIcon />}{info.text}</Badge>
         : <span className={cn("flex min-w-0 items-center gap-1.5 font-medium", TONE[info.tone])}>
             {info.mark === "busy" ? <Spinner className="size-3.5" /> : <Mark className="size-3.5 shrink-0" />}<span className="truncate">{info.text}</span>
           </span>}
@@ -202,7 +211,28 @@ export function GitFacts({ git, skipAge = false }) {
     </div>
   );
 }
-export const CommitAge = ({ last }) => last ? <Fact label={`Newest commit on this branch: ${last.subject}`}><span className="hidden @min-[22rem]:inline">last commit </span><TimeAgo at={last.at} /></Fact> : null;
+const CommitAge = ({ last }) => last ? <Fact label={`Newest commit on this branch: ${last.subject}`}><span className="hidden @min-[22rem]:inline">last commit </span><TimeAgo at={last.at} /></Fact> : null;
+// One compact chip that says the branch has work; the hover lists the details.
+export function GitSummary({ git }) {
+  if (!git || !(git.added || git.removed || git.dirty || git.commits)) return null;
+  const diff = git.added || git.removed;
+  const details = (
+    <div className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1 py-0.5 tabular-nums">
+      {diff ? <><span className="text-muted-foreground">Diff</span><span><span className="text-success">+{git.added}</span> <span className="text-destructive">−{git.removed}</span> <span className="text-muted-foreground">in {plural(git.files, "file")}</span></span></> : null}
+      {git.dirty ? <><span className="text-muted-foreground">Uncommitted</span><span className="text-attention">{plural(git.dirty, "file")}</span></> : null}
+      {git.commits ? <><span className="text-muted-foreground">Ahead</span><span>{plural(git.commits, "commit")}</span></> : null}
+      {git.last ? <><span className="text-muted-foreground">Last commit</span><span><span className="text-muted-foreground">{ago(git.last.at)} · </span>{git.last.subject}</span></> : null}
+    </div>
+  );
+  return (
+    <Tip label={details}>
+      <span className="relative z-10 inline-flex items-center gap-1.5 text-xs whitespace-nowrap tabular-nums">
+        {diff ? <><span className="text-success">+{git.added}</span><span className="text-destructive">−{git.removed}</span></> : <span>{plural(git.commits || 0, "commit")}</span>}
+        {git.dirty ? <span className="size-1.5 rounded-full bg-attention" aria-label={`${git.dirty} uncommitted`} /> : null}
+      </span>
+    </Tip>
+  );
+}
 
 const TAG_COLORS = ["#0075ca", "#008672", "#7057ff", "#d876e3", "#d73a4a", "#e99695", "#fbca04", "#0e8a16"];
 export const tagColor = tag => TAG_COLORS[[...tag].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % TAG_COLORS.length];

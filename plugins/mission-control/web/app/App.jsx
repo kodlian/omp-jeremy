@@ -77,10 +77,11 @@ export function App() {
 
   const content = !board ? <div className="grid flex-1 place-items-center"><Spinner className="size-6" /></div>
     : mode === "pipeline" ? <Graph key={scope} trees={trees} filtered={filtered} />
-    : mode === "live" ? <Live trees={trees} total={view.worktrees.length} grouped={grouped} />
+    : mode === "live" ? <Live trees={trees} total={view.worktrees.length} onShowBoard={() => setMode("board")} />
     : <Board trees={trees} filtered={filtered} grouped={grouped} />;
   return (
-    <div className="flex h-full flex-col">
+    <div className="relative h-full" ref={measureAppBar}>
+      <div className="progressive-edge absolute inset-x-0 top-0 z-30 bg-background/60 backdrop-blur-md" data-app-bar>
       <header className="flex h-14 shrink-0 items-center gap-2 overflow-x-auto px-3 sm:px-4">
         <ToggleGroup variant="outline" size="sm" spacing={0} aria-label="View" value={[mode]} onValueChange={v => { if (v[0]) setMode(v[0]); }}>
           {VIEWS.map(v => (
@@ -147,10 +148,56 @@ export function App() {
           ) : null}
         </nav>
       ) : null}
-      <div className="flex min-h-0 flex-1" onClick={closeOnEmpty}>
-        {content}
-        {openKey ? <><PanelResizer /><Panel key={openKey} /></> : null}
       </div>
+      <div className="flex h-full" onClick={closeOnEmpty}>
+        {content}
+        {openKey ? <div className="panel-slot flex shrink-0 pt-(--app-bar-h)"><PanelResizer /><Panel key={openKey} /></div> : null}
+      </div>
+      <TruncatedText />
+    </div>
+  );
+}
+
+const measureAppBar = root => {
+  const bar = root?.querySelector("[data-app-bar]");
+  if (!bar) return;
+  const update = () => root.style.setProperty("--app-bar-h", `${bar.offsetHeight}px`);
+  update();
+  const observer = new ResizeObserver(update);
+  observer.observe(bar);
+  return () => observer.disconnect();
+};
+
+// MARK: full text of truncated lines
+const CLIPPED = ".truncate, [class*='line-clamp'], .text-ellipsis";
+const TIP_DELAY = 350, TIP_WIDTH = 448, TIP_GAP = 6, TIP_FLIP_ABOVE = 120;
+const isClipped = el => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
+
+function TruncatedText() {
+  const [tip, setTip] = useState(null);
+  useEffect(() => {
+    const events = new AbortController(), { signal } = events;
+    let timer = 0, current = null;
+    const hide = () => { clearTimeout(timer); current = null; setTip(null); };
+    document.addEventListener("pointerover", e => {
+      const el = e.target.closest?.(CLIPPED);
+      if (el === current) return;
+      hide();
+      if (!el || !isClipped(el)) return;
+      current = el;
+      timer = setTimeout(() => setTip({ text: el.textContent, rect: el.getBoundingClientRect() }), TIP_DELAY);
+    }, { signal });
+    document.addEventListener("pointerdown", hide, { signal });
+    document.addEventListener("scroll", hide, { signal, capture: true });
+    return () => { clearTimeout(timer); events.abort(); };
+  }, []);
+  if (!tip) return null;
+  const { rect } = tip;
+  const vertical = rect.top < TIP_FLIP_ABOVE ? { top: rect.bottom + TIP_GAP } : { bottom: innerHeight - rect.top + TIP_GAP };
+  return (
+    <div role="tooltip" className="truncated-tip pointer-events-none fixed z-50 rounded-md border bg-popover px-2.5 py-1.5 text-xs break-words whitespace-pre-wrap text-popover-foreground shadow-md"
+      style={{ maxWidth: TIP_WIDTH, left: Math.max(TIP_GAP, Math.min(rect.left, innerWidth - TIP_WIDTH - TIP_GAP)), ...vertical }}>
+      {tip.text}
     </div>
   );
 }

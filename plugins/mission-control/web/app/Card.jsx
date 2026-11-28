@@ -1,10 +1,9 @@
 import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { cn } from "@/lib/utils";
 import { useBoard } from "./store.jsx";
-import { agentLines, ago, leadAgent, subagentLines, worktreeName, worktreeStatus } from "./model.js";
-import { AgentBlock, AgentLine, ColumnGlyph, CommitAge, DepsLine, GitFacts, IconAction, MoreMenu, PrState, StatusLine, TagBadges, TodoBar, useWorktreeActions } from "./parts.jsx";
+import { agentLines, leadAgent, worktreeName, worktreeStatus } from "./model.js";
+import { AgentLine, ColumnGlyph, DepsLine, GitSummary, IconAction, MoreMenu, PrState, StatusLine, TagBadges, TodoBar, useWorktreeActions } from "./parts.jsx";
 
 const PATH_BADGE = { ready: ["text-success border-success/30 bg-success/10", "Prerequisite done"], blocked: ["text-destructive border-destructive/30 bg-destructive/10", "Prerequisite open"] };
 // Where the box stands to the open worktree, and whether it is hidden from the board.
@@ -47,11 +46,10 @@ function Head({ w, folder = true }) {
 }
 
 function Facts({ w }) {
-  const { view } = useBoard();
   return (
     <CardContent className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground empty:hidden">
       {w.pr ? <PrState pr={w.pr} /> : null}
-      <GitFacts git={w.git} skipAge={!!w.git?.last && ago(worktreeStatus(w, view).at) === ago(w.git.last.at)} />
+      <GitSummary git={w.git} />
       <TagBadges w={w} />
     </CardContent>
   );
@@ -77,40 +75,11 @@ export function WorktreeCard({ w, folder = true }) {
         <StatusLine info={worktreeStatus(w, view)} />
         {lead ? <TodoBar todo={lead.todo} /> : null}
         {first ? <AgentLine line={first} /> : null}
-        {(w.agents || []).flatMap(subagentLines).map((line, i) => <AgentLine key={i} line={line} />)}
         <DepsLine w={w} />
       </CardContent>
       <Facts w={w} />
       <Actions w={w} />
     </Shell>
-  );
-}
-
-export function WorktreeTile({ w, folder = false }) {
-  return (
-    <Shell w={w} className="h-full">
-      <Head w={w} folder={folder} />
-      <CardContent className="flex flex-col gap-2">
-        {w.agents.map(a => <AgentBlock key={a.id} w={w} a={a} />)}
-        <DepsLine w={w} />
-      </CardContent>
-      <Facts w={w} />
-      <Actions w={w} />
-    </Shell>
-  );
-}
-
-export function WorktreeRow({ w, folder = false }) {
-  const { view, pathOf } = useBoard();
-  return (
-    <Item variant="outline" size="sm" data-key={w.key} className={cn("relative bg-card hover:border-foreground/20", pathClass(view, pathOf, w))}>
-      <ItemMedia><ColumnGlyph id={w.column} label /></ItemMedia>
-      <ItemContent className="min-w-0"><ItemTitle className="w-full text-[13px] font-semibold"><OpenButton w={w} folder={folder} /></ItemTitle></ItemContent>
-      <ItemActions className="text-xs text-muted-foreground">
-        <StatusLine info={worktreeStatus(w, view)} />
-        {w.agent?.state === "asleep" ? null : <CommitAge last={w.git?.last} />}
-      </ItemActions>
-    </Item>
   );
 }
 

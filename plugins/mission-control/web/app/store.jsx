@@ -187,6 +187,12 @@ export function BoardProvider({ children }) {
         patchProject(r.project);
       } catch {}
     },
+    setFolderCollapsed: async (folder, collapsed) => {
+      const project = view.project;
+      patchProject({ id: project.id, collapsed: [...(project.collapsed || []).filter(f => f !== folder), ...(collapsed ? [folder] : [])] });
+      try { patchProject((await api("PATCH", "/api/projects/collapsed", { id: projectId, folder, collapsed })).project); }
+      catch (e) { patchProject({ id: project.id, collapsed: project.collapsed }); failed(e); }
+    },
     setTags: async (w, tags) => {
       try {
         const r = await api("PATCH", "/api/projects/tags", { id: projectId, key: w.key, tags });
