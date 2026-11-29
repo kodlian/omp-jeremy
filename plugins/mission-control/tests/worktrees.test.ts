@@ -15,6 +15,7 @@ type Worktree = {
 	agent: { state: string; session: { id: string; file: string } | null };
 	agents: Agent[];
 	actions: { open: boolean; pr: string | null; resume: boolean; remove: boolean };
+	cleanup: { kind: string; reason: string; dirty: number; dirtyFiles: string[]; unique: number } | null;
 };
 type Link = { from: string; to: string };
 type Project = { id: string; tags: string[]; links: Link[]; positions: Record<string, { x: number; y: number }> };
@@ -212,6 +213,12 @@ describe("Mission Control's checkouts", () => {
 		expect(await checkout(leftover)).toMatchObject({ column: "uncommitted", landed: true, git: { dirty: 1 } });
 		expect(await checkout(loose)).toMatchObject({ branch: null, detached: run(["git", "-C", loose, "rev-parse", "--short", "HEAD"]),
 			column: "idle", actions: { pr: null, remove: true } });
+		// Clean up offers what landed: as is when nothing is left, with what is left otherwise, and a detached checkout whose commits other branches have.
+		expect((await checkout(merged)).cleanup).toMatchObject({ kind: "safe", reason: "Landed in main", dirty: 0, unique: 0 });
+		expect((await checkout(leftover)).cleanup).toMatchObject({ kind: "leftover", dirty: 1, dirtyFiles: ["notes.txt"] });
+		expect((await checkout(loose)).cleanup).toMatchObject({ kind: "safe", reason: "A detached checkout", unique: 0 });
+		expect((await checkout(work)).cleanup).toBeNull();
+		expect((await checkout(repo)).cleanup).toBeNull();
 
 		const project = (await api<State>("GET", "/api/state")).projects[0];
 		await api("PATCH", "/api/projects/tag-rules", { id: project.id, rules: [{ pattern: "fr*", tags: ["new"] }] });

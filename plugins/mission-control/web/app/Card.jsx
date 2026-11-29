@@ -9,7 +9,7 @@ const PATH_BADGE = { ready: ["text-success border-success/30 bg-success/10", "Pr
 // Where the box stands to the open worktree, and whether it is hidden from the board.
 export function pathClass(view, pathOf, w) {
   const path = pathOf(w);
-  return cn("transition-[opacity,box-shadow]", path === "selected" && "ring-2 ring-info", (path === "unrelated" || view.isHidden(w)) && "opacity-45 hover:opacity-100");
+  return cn("transition-[opacity,box-shadow]", path === "selected" ? "ring-2 ring-info" : "hover:ring-foreground/20", (path === "unrelated" || view.isHidden(w)) && "opacity-45 hover:opacity-100");
 }
 
 export function OpenButton({ w, folder = true, wrap = false }) {
@@ -25,7 +25,7 @@ export function OpenButton({ w, folder = true, wrap = false }) {
 
 function Shell({ w, className, children }) {
   const { view, pathOf } = useBoard();
-  return <Card size="sm" data-key={w.key} className={cn("relative shrink-0 gap-3 hover:ring-foreground/20", pathClass(view, pathOf, w), className)} title={w.path}>{children}</Card>;
+  return <Card size="sm" data-key={w.key} className={cn("relative shrink-0 gap-3", pathClass(view, pathOf, w), className)} title={w.path}>{children}</Card>;
 }
 
 function Head({ w, folder = true }) {

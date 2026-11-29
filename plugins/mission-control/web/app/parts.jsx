@@ -45,15 +45,15 @@ export const isFolderCollapsed = (project, folder) => !!folder && (project?.coll
 // MARK: columns
 const GLYPH = {
   planning: <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeDasharray="2.2 2.2" />,
-  waiting: <><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M6.6 6v4M9.4 6v4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></>,
+  waiting: <><circle cx="8" cy="8" r="7" fill="currentColor" /><path d="M6 6.3C6 5 7 4.3 8 4.3S10 5 10 6.2C10 7.4 8 7.6 8 8.9v.4" fill="none" stroke="var(--color-background)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /><circle cx="8" cy="11.5" r="0.95" fill="var(--color-background)" /></>,
   doing: <><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M8 4.5a3.5 3.5 0 0 1 0 7z" fill="currentColor" /></>,
   uncommitted: <><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" /><circle cx="8" cy="8" r="2" fill="currentColor" /></>,
-  paused: <><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M8 4.5a3.5 3.5 0 1 1-3.5 3.5H8z" fill="currentColor" /></>,
+  paused: <><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M6.6 6v4M9.4 6v4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></>,
   pr: <><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" /><circle cx="8" cy="8" r="3.5" fill="currentColor" /></>,
   idle: <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" />,
-  done: <><circle cx="8" cy="8" r="7" fill="currentColor" /><path d="M5 8.2l2 2 4-4.2" fill="none" stroke="var(--background)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></>,
+  done: <><circle cx="8" cy="8" r="7" fill="currentColor" /><path d="M5 8.2l2 2 4-4.2" fill="none" stroke="var(--color-background)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></>,
 };
-const GLYPH_COLOR = { waiting: "text-foreground", doing: "text-attention", uncommitted: "text-severe", pr: "text-info", idle: "text-muted-foreground/50", done: "text-done" };
+const GLYPH_COLOR = { planning: "text-planning", waiting: "text-attention", doing: "text-info", uncommitted: "text-uncommitted", pr: "text-success", idle: "text-muted-foreground/50", done: "text-done" };
 export const ColumnGlyph = ({ id, label = false }) => (
   <svg viewBox="0 0 16 16" className={cn("size-3.5 shrink-0 text-muted-foreground", GLYPH_COLOR[id])} {...(label ? { role: "img", "aria-label": columnTitle(id) } : { "aria-hidden": true })}>
     {label ? <title>{columnTitle(id)}</title> : null}{GLYPH[id]}
@@ -204,7 +204,7 @@ export function GitFacts({ git, skipAge = false }) {
         </span>
       ) : null}
       <div className="flex flex-nowrap items-center gap-x-3 empty:hidden">
-        {git.dirty ? <Fact label={`${plural(git.dirty, "file")} with changes not yet committed (changed, staged or untracked)`} className="text-attention">{git.dirty} uncommitted</Fact> : null}
+        {git.dirty ? <Fact label={`${plural(git.dirty, "file")} with changes not yet committed (changed, staged or untracked)`} className="text-uncommitted">{git.dirty} uncommitted</Fact> : null}
         {git.commits ? <Fact label={`${plural(git.commits, "commit")} on this branch since it left its base`}>{plural(git.commits, "commit")} ahead</Fact> : null}
         {skipAge ? null : <span className="ml-auto"><CommitAge last={git.last} /></span>}
       </div>
@@ -219,7 +219,7 @@ export function GitSummary({ git }) {
   const details = (
     <div className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1 py-0.5 tabular-nums">
       {diff ? <><span className="text-muted-foreground">Diff</span><span><span className="text-success">+{git.added}</span> <span className="text-destructive">−{git.removed}</span> <span className="text-muted-foreground">in {plural(git.files, "file")}</span></span></> : null}
-      {git.dirty ? <><span className="text-muted-foreground">Uncommitted</span><span className="text-attention">{plural(git.dirty, "file")}</span></> : null}
+      {git.dirty ? <><span className="text-muted-foreground">Uncommitted</span><span className="text-uncommitted">{plural(git.dirty, "file")}</span></> : null}
       {git.commits ? <><span className="text-muted-foreground">Ahead</span><span>{plural(git.commits, "commit")}</span></> : null}
       {git.last ? <><span className="text-muted-foreground">Last commit</span><span><span className="text-muted-foreground">{ago(git.last.at)} · </span>{git.last.subject}</span></> : null}
     </div>

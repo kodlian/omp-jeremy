@@ -40,6 +40,18 @@
   70%, 100% { box-shadow: 0 0 0 6px transparent; }
 }
 
+@keyframes slide-out {
+  to { translate: 100% 0; }
+}
+.panel-slot[data-closing] { position: absolute; inset-block: 0; right: 0; z-index: 20; animation: slide-out 200ms ease-in forwards; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .panel-slot[data-closing] { animation-duration: 1ms; }
+}
+
+/* A folded Board band keeps its sections and shrinks them to nothing. */
+.fold { display: grid; grid-template-rows: 1fr; }
+.fold[data-folded] { grid-template-rows: 0fr; min-height: 0; padding-block: 0; border-block-width: 0; opacity: 0; }
+
 @media (prefers-reduced-motion: no-preference) {
   /* Children of a `.cascade` rise in turn; `--group` offsets each group, the first six children step within it. */
   .cascade > * {
@@ -53,9 +65,10 @@
     &:nth-child(4) { --step: 3; }
     &:nth-child(5) { --step: 4; }
     &:nth-child(6) { --step: 5; }
-    &:hover { translate: 0 -1px; box-shadow: var(--lift-shadow); }
+    &:hover { translate: 0 -1px; --tw-shadow: var(--lift-shadow); }
   }
-  .cascade[data-flat] > *:hover { translate: none; box-shadow: none; }
+  .cascade[data-flat] > *:hover { translate: none; --tw-shadow: 0 0 #0000; }
+  .fold { transition: grid-template-rows 280ms var(--ease-out), min-height 280ms var(--ease-out), padding 280ms var(--ease-out), border-width 280ms var(--ease-out), opacity 200ms; }
 
   .graph-node > * {
     animation: rise 360ms var(--ease-out) backwards;

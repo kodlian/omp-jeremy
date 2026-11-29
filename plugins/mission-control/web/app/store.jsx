@@ -205,11 +205,12 @@ export function BoardProvider({ children }) {
       } catch (e) { failed(e); }
     },
     remove: async function remove(w, dirty = 0) {
-      const what = `${w.path} and branch ${w.branch}`;
+      const what = w.branch ? `${w.path} and branch ${w.branch}` : w.path;
+      const unique = w.cleanup?.unique ? ` ${plural(w.cleanup.unique, "commit")} that no other branch or remote has are deleted too.` : "";
       const ok = await confirm({
         title: dirty ? `${plural(dirty, "uncommitted file")} will be lost` : "Remove the worktree?",
-        content: dirty ? `${worktreeName(w)} has uncommitted changes. Removing it anyway deletes them with ${what}.` : `Deletes ${what}.`,
-        confirmButtonContent: dirty ? "Remove anyway" : "Remove worktree",
+        content: (dirty ? `${worktreeName(w)} has uncommitted changes. Removing it anyway deletes them with ${what}.` : `Deletes ${what}.`) + unique,
+        confirmButtonContent: dirty || unique ? "Remove anyway" : "Remove worktree",
         confirmButtonType: "danger",
       });
       if (!ok) return;
@@ -224,6 +225,26 @@ export function BoardProvider({ children }) {
         }
       });
       if (again) remove(w, again);
+    },
+    removeAll: async list => {
+      const ok = await confirm({
+        title: `Remove ${plural(list.length, "worktree")}?`,
+        content: `Deletes ${list.map(worktreeName).join(", ")}, with their branches.`,
+        confirmButtonContent: "Remove all",
+        confirmButtonType: "danger",
+      });
+      if (!ok) return;
+      let removed = 0;
+      for (const w of list) {
+        await run(`remove:${w.path}`, async () => {
+          try {
+            await api("POST", "/api/worktrees/remove", { path: w.path });
+            setBoard(b => ({ ...b, worktrees: b.worktrees.filter(x => x.path !== w.path) }));
+            removed++;
+          } catch (e) { failed(e); }
+        });
+      }
+      if (removed) toast(`${plural(removed, "worktree")} removed`);
     },
   };
 

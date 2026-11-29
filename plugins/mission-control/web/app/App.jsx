@@ -22,6 +22,7 @@ import { Graph } from "./Graph.jsx";
 import { Live } from "./Live.jsx";
 import { Panel } from "./Panel.jsx";
 import { ScriptsDialog, TagRulesDialog } from "./Dialogs.jsx";
+import { CleanupButton, CleanupDialog } from "./Cleanup.jsx";
 
 const VIEWS = [
   { id: "board", label: "Board", icon: KanbanIcon, description: "Every worktree by where it stands" },
@@ -38,6 +39,9 @@ const typingIn = target => target.closest?.("input, textarea, select, [contented
 
 export function App() {
   const { board, view, openKey, setOpenKey, actions } = useBoard();
+  const [shownKey, setShownKey] = useState(openKey);
+  if (openKey && openKey !== shownKey) setShownKey(openKey);
+  const [cleaning, setCleaning] = useState(false);
   const project = view.project, scope = project?.id || "";
   const [mode, setMode] = useStored("boardView", decodeView, asIs);
   const [chosenTags, setChosenTags] = useStored(`tags.${scope}`, decodeList, JSON.stringify);
@@ -81,8 +85,9 @@ export function App() {
     : <Board trees={trees} filtered={filtered} grouped={grouped} />;
   return (
     <div className="relative h-full" ref={measureAppBar}>
-      <div className="progressive-edge absolute inset-x-0 top-0 z-30 bg-background/60 backdrop-blur-md" data-app-bar>
-      <header className="flex h-14 shrink-0 items-center gap-2 overflow-x-auto px-3 sm:px-4">
+      <div className={cn("absolute inset-x-0 top-0 z-30 bg-background/85 backdrop-blur-md", mode !== "board" && "progressive-edge")} data-app-bar>
+      <header className="grid h-14 shrink-0 grid-cols-[minmax(max-content,1fr)_minmax(10rem,20rem)_minmax(max-content,1fr)] items-center gap-3 overflow-x-auto px-3 sm:px-4">
+        <div className="flex items-center gap-2">
         <ToggleGroup variant="outline" size="sm" spacing={0} aria-label="View" value={[mode]} onValueChange={v => { if (v[0]) setMode(v[0]); }}>
           {VIEWS.map(v => (
             <Tooltip key={v.id}>
@@ -95,13 +100,15 @@ export function App() {
         <Separator orientation="vertical" className="hidden h-5 lg:block" />
         <ProjectMenu />
         <ConnectionDot />
-        <span className="flex-1" />
-        <InputGroup className="w-56 shrink-0 lg:w-64">
+        </div>
+        <InputGroup className="w-full">
           <InputGroupAddon><SearchIcon /></InputGroupAddon>
           <InputGroupInput ref={search} placeholder="Filter worktrees…" aria-label="Filter worktrees" autoComplete="off" spellCheck={false} value={filter}
             onChange={e => setFilter(e.target.value)} onKeyDown={e => { if (e.key === "Escape" && filter) { e.preventDefault(); setFilter(""); } }} />
           {filter ? null : <InputGroupAddon align="inline-end"><Kbd>/</Kbd></InputGroupAddon>}
         </InputGroup>
+        <div className="flex items-center justify-end gap-2">
+        <CleanupButton onClick={() => setCleaning(true)} />
         <DropdownMenu>
           <Tip label="Settings"><DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Settings" />}><SettingsIcon /></DropdownMenuTrigger></Tip>
           <DropdownMenuContent align="end" className="w-64">
@@ -127,6 +134,7 @@ export function App() {
         </DropdownMenu>
         <Tip label="Refresh omp sessions, git and pull requests"><Button variant="ghost" size="icon-sm" aria-label="Refresh" onClick={actions.refresh}><RefreshCwIcon /></Button></Tip>
         <Button size="sm" className="shrink-0" onClick={() => actions.newWorktree()}><PlusIcon />New worktree<Kbd className="ml-1 bg-primary-foreground/15 text-primary-foreground">N</Kbd></Button>
+        </div>
       </header>
       {project && (project.tags.length || hiddenCount) ? (
         <nav className="flex shrink-0 flex-wrap items-center gap-1.5 px-4 pb-3" aria-label="Filter by tag">
@@ -151,9 +159,15 @@ export function App() {
       </div>
       <div className="flex h-full" onClick={closeOnEmpty}>
         {content}
-        {openKey ? <div className="panel-slot flex shrink-0 pt-(--app-bar-h)"><PanelResizer /><Panel key={openKey} /></div> : null}
+        {shownKey && view.byKey.has(shownKey) ? (
+          <div className="panel-slot flex shrink-0 pt-(--app-bar-h)" data-closing={openKey ? undefined : ""}
+            onAnimationEnd={e => { if (!openKey && e.target === e.currentTarget) setShownKey(null); }}>
+            <PanelResizer /><Panel key={shownKey} worktreeKey={shownKey} />
+          </div>
+        ) : null}
       </div>
       <TruncatedText />
+      {cleaning ? <CleanupDialog onClose={() => setCleaning(false)} /> : null}
     </div>
   );
 }

@@ -15,9 +15,9 @@ import { useBoard } from "./store.jsx";
 import { columnTitle, worktreeName, worktreeStatus } from "./model.js";
 import { AgentBlock, ColumnGlyph, ColumnLabel, DepsLine, GitFacts, IconAction, MoreMenu, PrState, StatusLine, TagBadges, Tip, useWorktreeActions } from "./parts.jsx";
 
-export function Panel() {
-  const { view, openKey, setOpenKey, actions } = useBoard();
-  const w = view.byKey.get(openKey), status = worktreeStatus(w, view);
+export function Panel({ worktreeKey }) {
+  const { view, setOpenKey, actions } = useBoard();
+  const w = view.byKey.get(worktreeKey), status = worktreeStatus(w, view);
   const pre = view.prerequisites(w), after = view.dependents(w), agents = w.agents || [];
   return (
     <aside className="panel mr-3 mb-3 flex w-(--panel-w,460px) shrink-0 flex-col overflow-hidden rounded-xl border bg-card shadow-lg" aria-label={`${worktreeName(w)} details`}>

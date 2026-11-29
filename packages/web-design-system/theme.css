@@ -30,6 +30,8 @@
   --color-severe: var(--ui-severe);
   --color-info: var(--ui-info);
   --color-done: var(--ui-done);
+  --color-planning: var(--ui-planning);
+  --color-uncommitted: var(--ui-uncommitted);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -65,6 +67,8 @@
   --ui-severe: oklch(0.65 0.17 45);
   --ui-info: oklch(0.55 0.2 255);
   --ui-done: oklch(0.55 0.2 300);
+  --ui-planning: oklch(0.6 0.11 185);
+  --ui-uncommitted: oklch(0.62 0.19 25);
 }
 
 .dark {
@@ -91,6 +95,8 @@
   --ui-severe: oklch(0.75 0.15 50);
   --ui-info: oklch(0.72 0.14 250);
   --ui-done: oklch(0.72 0.15 300);
+  --ui-planning: oklch(0.78 0.13 185);
+  --ui-uncommitted: oklch(0.72 0.17 25);
 }
 
 /* Themes: a grey tint, or a grey tint plus an accent hue (--p-h) for primary and ring. */

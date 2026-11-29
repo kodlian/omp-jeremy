@@ -49,6 +49,8 @@ MESSAGE_LIMIT = 2000
 AGENT_STATES = ("planning", "thinking", "working", "plan_ready", "needs_input", "waiting", "idle")
 STEP_STATES = ("planning", "thinking", "working", "needs_input")
 FILE_ATTACHMENT = re.compile(r'^\s*<file name="[^"]*">.*?</file>\s*', re.S)
+STALE_AFTER = 30 * 86400
+DIRTY_FILES_SHOWN = 5
 
 
 def code_mtime() -> float:
@@ -752,7 +754,7 @@ def checkout_agents(path: str, running: List[Dict[str, Any]]) -> List[Dict[str, 
 
 # --- checkouts -------------------------------------------------------------------
 
-def git_stats(path: str, base: str) -> Optional[Dict[str, Any]]:
+def git_stats(path: str, base: str, branch: Optional[str]) -> Optional[Dict[str, Any]]:
     """A checkout's work since it left `base`: lines added and removed, files, commits, uncommitted files and its newest
     own commit (subject and time); None once the checkout is gone."""
     if not Path(path).is_dir():
@@ -767,21 +769,60 @@ def git_stats(path: str, base: str) -> Optional[Dict[str, Any]]:
         removed += int(r) if r.isdigit() else 0
     _, commits, _ = run(["git", "-C", path, "rev-list", "--count", f"{mb}..HEAD"], timeout=15)
     _, status, _ = run(["git", "-C", path, "status", "--porcelain"], timeout=30)
+    own = [f"--exclude=refs/heads/{branch}"] if branch else []
+    _, unique, _ = run(["git", "-C", path, "rev-list", "--count", "--no-merges", "HEAD", "--not", *own, "--branches", "--remotes"],
+                         timeout=15)
     code, newest, _ = run(["git", "-C", path, "log", "-1", "--format=%s%x00%cI", f"{mb}..HEAD"], timeout=15)
     subject, _, at = newest.strip().partition("\0")
+    dirty = [row[3:] for row in status.splitlines() if row.strip()]
     return {"added": added, "removed": removed, "files": files,
             "commits": int(commits.strip()) if commits.strip().isdigit() else 0,
-            "dirty": len([row for row in status.splitlines() if row.strip()]),
+            "dirty": len(dirty), "dirtyFiles": dirty[:DIRTY_FILES_SHOWN],
+            "unique": int(unique.strip()) if unique.strip().isdigit() else 0,
             "last": {"subject": subject, "at": at} if code == 0 and subject and at else None}
 
 
-def landed(repo: str, branch: str, default: str) -> bool:
-    """Whether `branch` moved since it was created and its tip is in the default branch."""
+def landed(repo: str, branch: str, bases: List[str]) -> bool:
+    """Whether `branch` moved since it was created and its tip is in one of `bases`."""
     tip_code, tip, _ = run(["git", "-C", repo, "rev-parse", f"refs/heads/{branch}"], timeout=10)
     created = created_commit(repo, branch)
     if tip_code != 0 or not created or tip.strip() == created:
         return False
-    return run(["git", "-C", repo, "merge-base", "--is-ancestor", tip.strip(), base_ref(repo, default)], timeout=15)[0] == 0
+    return any(run(["git", "-C", repo, "merge-base", "--is-ancestor", tip.strip(), base_ref(repo, base)], timeout=15)[0] == 0
+               for base in dict.fromkeys(bases))
+
+
+def last_activity(w: Dict[str, Any]) -> Optional[float]:
+    """When the checkout last saw work: its newest own commit or its newest omp session, whichever is later."""
+    stamps = [((w["git"] or {}).get("last") or {}).get("at"), w["agent"].get("at")]
+    times = []
+    for stamp in stamps:
+        if not stamp:
+            continue
+        try:
+            times.append(datetime.fromisoformat(stamp).timestamp())
+        except ValueError:
+            pass
+    return max(times) if times else None
+
+
+def cleanup(w: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Whether the board suggests removing the checkout: "safe" once its work landed (or it is a detached checkout) and
+    nothing is left in it, "leftover" when such a checkout still holds uncommitted files or commits no other branch or remote has, "stale"
+    after STALE_AFTER without a commit or an omp session and with no pull request open; None otherwise."""
+    git, pr = w["git"], (w["pr"] or {}).get("state")
+    if w["main"] or w["agents"] or not git or pr in ("open", "draft"):
+        return None
+    left = {"dirty": git["dirty"], "dirtyFiles": git["dirtyFiles"], "unique": 0}
+    if pr == "merged" or w["landed"] or not w["branch"]:
+        reason = "Its pull request merged" if pr == "merged" else f"Landed in {w['base']}" if w["landed"] else "A detached checkout"
+        left["unique"] = 0 if w["branch"] else git["unique"]
+        return {"kind": "leftover" if left["dirty"] or left["unique"] else "safe", "reason": reason, **left}
+    active = last_activity(w)
+    if active is None or time.time() - active < STALE_AFTER:
+        return None
+    left["unique"] = git["unique"]
+    return {"kind": "stale", "reason": f"Nothing happened in it for {int((time.time() - active) // 86400)} days", **left}
 
 
 def own_column(w: Dict[str, Any]) -> str:
@@ -827,6 +868,7 @@ def arrange() -> None:
             w["actions"] = {"open": True, "pr": "open" if w["pr"] else "create" if can_create else None,
                             "resume": not running and w["agent"]["state"] == "asleep",
                             "remove": not w["main"] and not running}
+            w["cleanup"] = cleanup(w)
 
 
 def naming(branch: Optional[str], main: bool, path: str) -> Tuple[str, str]:
@@ -854,7 +896,7 @@ def scan_checkout(repo: str, path: str, branch: Optional[str], main: bool) -> Op
     title, folder = naming(branch, main, path)
     return {"path": path, "key": branch or path, "title": title, "folder": folder, "project": project_id(repo), "repo": repo,
             "branch": branch, "detached": detached, "main": main, "base": base,
-            "landed": bool(branch) and not main and landed(repo, branch, default), "git": git_stats(path, base),
+            "landed": bool(branch) and not main and landed(repo, branch, [default, base]), "git": git_stats(path, base, branch),
             "ruleTags": rule_tags(repo, branch or "", path), "agent": {k: v for k, v in agent.items() if k != "running"},
             "agents": checkout_agents(path, agent["running"])}
 
