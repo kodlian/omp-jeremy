@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlparse
 import lease
 import sessions
 from cmux import cmux_config, ghostty_cli, terminal_appearance
-from gitops import (base_ref, branch_base, checkout_info, created_commit, default_branch, drop_missing_worktrees,
+from gitops import (base_ref, branch_base, branch_slices, checkout_info, created_commit, default_branch, drop_missing_worktrees,
                     find_worktree, has_ref, merge_base, prepare_branch, registered_worktrees)
 from integrations import PACKAGE_ROOT, terminals
 from runtime import ANSI, now_iso, plain, run, same_dir, which, write_atomic
@@ -1306,8 +1306,10 @@ class Poller:
             for repo, prs in fetched.items():
                 if prs.result() is not None:
                     self.prs[repo] = prs.result()
+        slices = {repo: branch_slices(repo) for repo in repos}
         for w in found:
             w["pr"] = (self.prs.get(w["repo"]) or {}).get(w["branch"]) if w["branch"] and not w["main"] else None
+            w["slice"] = slices.get(w["repo"], {}).get(w["branch"] or "")
         found.sort(key=lambda w: (w["project"], not w["main"], w["branch"] or "", w["path"]))
         with store.lock:
             previous = store.worktrees

@@ -119,6 +119,18 @@ def created_commit(repo: str, branch: str) -> Optional[str]:
     return fields[1] if len(fields) > 1 and COMMIT.fullmatch(fields[1]) else None
 
 
+def branch_slices(repo: str) -> Dict[str, str]:
+    """Each branch's `branch.<name>.slice` setting, the slice of a plan it builds ("S4"), which the board and cmux's
+    sidebar show before its name. Read only."""
+    code, out, _ = run(["git", "-C", repo, "config", "--get-regexp", r"^branch\..*\.slice$"], timeout=10)
+    slices: Dict[str, str] = {}
+    for line in out.splitlines() if code == 0 else []:
+        key, _, value = line.partition(" ")
+        if value.strip():
+            slices[key[len("branch."):-len(".slice")]] = value.strip()
+    return slices
+
+
 def branch_base(repo: str, branch: str, default: str) -> str:
     """The branch `branch` was made from, as cmux's sidebar nests it: its `branch.<name>.nestUnder` setting (empty for
     the top level), else the branch its creation record names; `default` when neither names an existing branch. Read only."""

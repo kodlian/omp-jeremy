@@ -159,14 +159,14 @@ export function AgentBlock({ w, a }) {
 
 export function DepsLine({ w }) {
   const { view } = useBoard();
-  const names = keys => keys.map((k, i) => <Fragment key={k}>{i ? ", " : ""}<span className="font-medium text-foreground">{k}</span></Fragment>);
+  const names = ws => ws.map((x, i) => <Fragment key={x.key}>{i ? ", " : ""}{x.slice ? <SliceChip slice={x.slice} /> : null}<span className="font-medium text-foreground">{worktreeName(x)}</span></Fragment>);
   const waiting = w.waitingFor || [];
-  if (waiting.length) return <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground" title={waitText(view, waiting)}><ClockIcon className="size-3.5 shrink-0" /><span className="truncate">Waiting for {names(waiting.map(view.titleOf))}</span></div>;
+  if (waiting.length) return <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground" title={waitText(view, waiting)}><ClockIcon className="size-3.5 shrink-0" /><span className="truncate">Waiting for {names(waiting.map(k => view.byKey.get(k) || { key: k, title: k.split("/").pop() }))}</span></div>;
   const pre = view.prerequisites(w);
   if (!pre.length || pre.some(x => x.column !== "done")) return null;
   return (
     <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-      <LinkIcon className="size-3.5 shrink-0" /><span className="truncate">Builds on {names(pre.map(worktreeName))}</span><CheckIcon className="size-3.5 text-success" />
+      <LinkIcon className="size-3.5 shrink-0" /><span className="truncate">Builds on {names(pre)}</span><CheckIcon className="size-3.5 text-success" />
     </div>
   );
 }
@@ -231,6 +231,15 @@ export function GitSummary({ git }) {
         {git.dirty ? <span className="size-1.5 rounded-full bg-attention" aria-label={`${git.dirty} uncommitted`} /> : null}
       </span>
     </Tip>
+  );
+}
+
+// The slice of a plan a worktree's branch builds ("S4"), from its `branch.<name>.slice` setting: an outlined chip before its name, as in
+// cmux's sidebar.
+export function SliceChip({ slice }) {
+  return (
+    <span className="mr-1.5 inline-flex h-4 shrink-0 items-center rounded border border-foreground/20 px-1 align-[1px] font-mono text-[10px] leading-none font-semibold text-muted-foreground"
+      aria-label={`Slice ${slice}`}>{slice}</span>
   );
 }
 

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useBoard } from "./store.jsx";
 import { plural, worktreeName } from "./model.js";
-import { IconAction, Tip } from "./parts.jsx";
+import { IconAction, SliceChip, Tip } from "./parts.jsx";
 
 const GROUPS = [
   { kind: "safe", title: "Safe to remove", text: "Their work landed and nothing is left in them." },
@@ -66,7 +66,7 @@ function CleanupRow({ w }) {
   return (
     <li className="flex items-start gap-3 px-3 py-2.5">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-sm font-medium" title={w.path}>{folder ? <span className="font-normal text-muted-foreground">{folder}/</span> : null}{worktreeName(w)}</span>
+        <span className="truncate text-sm font-medium" title={w.path}>{w.slice ? <SliceChip slice={w.slice} /> : null}{folder ? <span className="font-normal text-muted-foreground">{folder}/</span> : null}{worktreeName(w)}</span>
         <span className="text-xs text-muted-foreground">{reason}</span>
         {dirty ? (
           <span className="text-xs text-uncommitted">

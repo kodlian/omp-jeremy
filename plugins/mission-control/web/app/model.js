@@ -32,7 +32,9 @@ export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 // A worktree on a detached HEAD has no branch: it shows by its folder and the folder above it.
 export const worktreeName = w => w.title || w.branch || w.path.split("/").slice(-2).join("/");
-const worktreeText = w => [w.key, worktreeName(w), w.path.split("/").slice(-2).join("/"), ...w.tags, w.agent?.title, ...(w.agents || []).map(a => a.title)]
+// Its name with the slice of a plan its branch builds before it ("S4 meal-recognition-pipeline"), where text stands for it.
+export const slicedName = w => w.slice ? `${w.slice} ${worktreeName(w)}` : worktreeName(w);
+const worktreeText = w => [w.key, w.slice, worktreeName(w), w.path.split("/").slice(-2).join("/"), ...w.tags, w.agent?.title, ...(w.agents || []).map(a => a.title)]
   .filter(Boolean).join(" ").toLowerCase();
 export const matchesFilter = (w, filter) => !filter || worktreeText(w).includes(filter);
 
@@ -45,7 +47,7 @@ export function projectView(board, projectId) {
   const hidden = new Set(project?.hidden || []);
   return {
     project, worktrees, byKey, links,
-    titleOf: key => { const w = byKey.get(key); return w ? worktreeName(w) : key.split("/").pop(); },
+    titleOf: key => { const w = byKey.get(key); return w ? slicedName(w) : key.split("/").pop(); },
     prerequisites: w => links.filter(l => l.to === w.key).map(l => byKey.get(l.from)).filter(Boolean),
     dependents: w => links.filter(l => l.from === w.key).map(l => byKey.get(l.to)).filter(Boolean),
     madeFrom: (from, to) => links.some(l => l.madeFrom && l.from === from && l.to === to),

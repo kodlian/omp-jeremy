@@ -3,7 +3,7 @@ import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader,
 import { cn } from "@/lib/utils";
 import { useBoard } from "./store.jsx";
 import { agentLines, leadAgent, worktreeName, worktreeStatus } from "./model.js";
-import { AgentLine, ColumnGlyph, DepsLine, GitSummary, IconAction, MoreMenu, PrState, StatusLine, TagBadges, TodoBar, useWorktreeActions } from "./parts.jsx";
+import { AgentLine, ColumnGlyph, DepsLine, GitSummary, IconAction, MoreMenu, PrState, SliceChip, StatusLine, TagBadges, TodoBar, useWorktreeActions } from "./parts.jsx";
 
 const PATH_BADGE = { ready: ["text-success border-success/30 bg-success/10", "Prerequisite done"], blocked: ["text-destructive border-destructive/30 bg-destructive/10", "Prerequisite open"] };
 // Where the box stands to the open worktree, and whether it is hidden from the board.
@@ -18,7 +18,7 @@ export function OpenButton({ w, folder = true, wrap = false }) {
   return (
     <button type="button" className={cn("card-open block min-w-0 cursor-pointer text-left outline-none after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring/60", wrap ? "break-words" : "truncate")}
       title={shown ? `${w.folder}/${name}` : undefined} onClick={() => setOpenKey(w.key)}>
-      {shown ? <span className="font-normal text-muted-foreground">{w.folder}/</span> : null}{name}
+      {w.slice ? <SliceChip slice={w.slice} /> : null}{shown ? <span className="font-normal text-muted-foreground">{w.folder}/</span> : null}{name}
     </button>
   );
 }

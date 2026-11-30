@@ -12,8 +12,8 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, 
 import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
 import { useBoard } from "./store.jsx";
-import { columnTitle, worktreeName, worktreeStatus } from "./model.js";
-import { AgentBlock, ColumnGlyph, ColumnLabel, DepsLine, GitFacts, IconAction, MoreMenu, PrState, StatusLine, TagBadges, Tip, useWorktreeActions } from "./parts.jsx";
+import { columnTitle, slicedName, worktreeName, worktreeStatus } from "./model.js";
+import { AgentBlock, ColumnGlyph, ColumnLabel, DepsLine, GitFacts, IconAction, MoreMenu, PrState, SliceChip, StatusLine, TagBadges, Tip, useWorktreeActions } from "./parts.jsx";
 
 export function Panel({ worktreeKey }) {
   const { view, setOpenKey, actions } = useBoard();
@@ -29,7 +29,7 @@ export function Panel({ worktreeKey }) {
       </header>
       <div className="flex-1 overflow-y-auto">
         <div className="flex flex-col gap-3 p-4">
-          <h2 className="text-base font-semibold break-all">{w.folder ? <span className="font-normal text-muted-foreground">{w.folder}/</span> : null}{worktreeName(w)}</h2>
+          <h2 className="text-base font-semibold break-all">{w.slice ? <SliceChip slice={w.slice} /> : null}{w.folder ? <span className="font-normal text-muted-foreground">{w.folder}/</span> : null}{worktreeName(w)}</h2>
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             {w.branch ? <Badge variant="secondary"><GitBranchIcon />{w.branch}</Badge> : <span>detached {w.detached}</span>}
             <span className="truncate" title={w.path}>{w.path}</span>
@@ -101,11 +101,11 @@ function DepList({ list, made, onRemove }) {
           <ItemMedia><ColumnGlyph id={x.column} /></ItemMedia>
           <ItemContent className="min-w-0">
             <ItemTitle className="w-full text-[13px]">
-              <button type="button" className="truncate text-left after:absolute after:inset-0 after:content-['']" onClick={() => setOpenKey(x.key)}>{worktreeName(x)}</button>
+              <button type="button" className="truncate text-left after:absolute after:inset-0 after:content-['']" onClick={() => setOpenKey(x.key)}>{x.slice ? <SliceChip slice={x.slice} /> : null}{worktreeName(x)}</button>
             </ItemTitle>
             <ItemDescription className="text-xs">{made(x) ? "made from its branch" : columnTitle(x.column)}</ItemDescription>
           </ItemContent>
-          <ItemActions className="relative z-10"><IconAction icon={XIcon} label={`Remove the dependency with ${worktreeName(x)}`} onClick={() => onRemove(x)} /></ItemActions>
+          <ItemActions className="relative z-10"><IconAction icon={XIcon} label={`Remove the dependency with ${slicedName(x)}`} onClick={() => onRemove(x)} /></ItemActions>
         </Item>
       ))}
     </ItemGroup>
@@ -122,10 +122,10 @@ function AddDependency({ w }) {
       <DropdownMenuTrigger render={<Button variant="ghost" size="icon-xs" aria-label="Add a dependency" />}><PlusIcon /></DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-h-80 w-72">
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="truncate">{worktreeName(w)} depends on</DropdownMenuLabel>
+          <DropdownMenuLabel className="truncate">{slicedName(w)} depends on</DropdownMenuLabel>
           {others.length ? others.map(x => (
             <DropdownMenuItem key={x.key} onClick={() => actions.setLink(x.key, w.key, true)}>
-              <ColumnGlyph id={x.column} /><span className="truncate">{worktreeName(x)}</span><DropdownMenuShortcut>{columnTitle(x.column)}</DropdownMenuShortcut>
+              <ColumnGlyph id={x.column} /><span className="truncate">{x.slice ? <SliceChip slice={x.slice} /> : null}{worktreeName(x)}</span><DropdownMenuShortcut>{columnTitle(x.column)}</DropdownMenuShortcut>
             </DropdownMenuItem>
           )) : <DropdownMenuItem disabled>No other checkout can be a prerequisite</DropdownMenuItem>}
         </DropdownMenuGroup>

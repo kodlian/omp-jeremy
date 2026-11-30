@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
 import { useBoard } from "./store.jsx";
-import { isBusy, needsYou, upstreamOf, worktreeName } from "./model.js";
+import { isBusy, needsYou, slicedName, upstreamOf } from "./model.js";
 import { NODE_H, NODE_W, PORT_X, SPAWN_MIN, edge, fitCamera, folderBoxes, halfDash, layout, placeMissing, spread } from "./graph.js";
 import { Tip, isFolderCollapsed } from "./parts.jsx";
 import { WorktreeNode } from "./Card.jsx";
@@ -142,7 +142,7 @@ export function Graph({ trees: matching, filtered }) {
   const createAt = (p, from) => {
     const at = { x: Math.round(p.x - PORT_X), y: Math.round(p.y - NODE_H / 2) };
     const opened = actions.newWorktree({ after: from, onCreated: key => save({ [key]: at }), onClosed: () => setGhost(null) });
-    if (opened) setGhost({ at, text: from ? `New worktree after ${worktreeName(view.byKey.get(from))}` : "New worktree" });
+    if (opened) setGhost({ at, text: from ? `New worktree after ${slicedName(view.byKey.get(from))}` : "New worktree" });
   };
 
   // MARK: gestures
@@ -192,7 +192,7 @@ export function Graph({ trees: matching, filtered }) {
       }
       setPreview(g.side === "out" ? edge(a, p) : edge(p, a));
       const far = g.side === "out" && !nodeAt(e) && Math.hypot(p.x - g.start.x, p.y - g.start.y) > SPAWN_MIN;
-      setGhost(far ? { at: { x: p.x - PORT_X, y: p.y - NODE_H / 2 }, text: `New worktree after ${worktreeName(view.byKey.get(g.key))}` } : null);
+      setGhost(far ? { at: { x: p.x - PORT_X, y: p.y - NODE_H / 2 }, text: `New worktree after ${slicedName(view.byKey.get(g.key))}` } : null);
     }
   };
   const finish = (e, cancelled) => {
@@ -250,7 +250,7 @@ export function Graph({ trees: matching, filtered }) {
               <g key={key} className="graph-edge" data-complete={from.column === "done" || undefined} data-active={(from.agents || []).some(isBusy) || undefined}
                 data-selected={key === selected || undefined} data-path={edgePath(l.origin)}>
                 <path className="edge-line" d={d} ref={el => { if (el) el.style.strokeDasharray = started ? halfDash(el.getTotalLength()) : ""; }} />
-                {grouped ? null : <path className="edge-hit" d={d} role="button" tabIndex={0} aria-label={`${worktreeName(view.byKey.get(l.to))} depends on ${worktreeName(from)}`}
+                {grouped ? null : <path className="edge-hit" d={d} role="button" tabIndex={0} aria-label={`${slicedName(view.byKey.get(l.to))} depends on ${slicedName(from)}`}
                   onClick={() => setSelected(key)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelected(key); } }} />}
               </g>
             );
