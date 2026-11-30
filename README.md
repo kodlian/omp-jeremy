@@ -16,7 +16,7 @@ Pick checks and reviewers with `/control` and run them on the session's change, 
 
 ## Better Annotate Plan
 
-When omp shows a plan for review, select any of its lines with a click, a drag, or `a` and the arrow keys, then press `a` again to annotate them. The note becomes one of omp's own plan annotations: omp shows it under the line and sends it when you pick Refine. See [plugins/better-annotate-plan](plugins/better-annotate-plan/README.md).
+When omp shows a plan for review, it opens omp's own annotate view on the plan: move a cursor to any line and press `a` to note it, instead of omp's review noting the top of the scroll. Your notes go back to the review as Refine; Esc returns to omp's review to approve. Needs omp 19.2 or later. See [plugins/better-annotate-plan](plugins/better-annotate-plan/README.md).
 
 ## cmux Sim Preview
 

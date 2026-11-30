@@ -1,9 +1,9 @@
 {
   "name": "omp-better-annotate-plan",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
-  "description": "Click or drag to select lines of omp's own plan review and annotate them",
+  "description": "Annotate any line of a plan under review with omp's own annotate view; notes go to Refine",
   "omp": {
     "extensions": ["./dist/extension.js"]
   },
