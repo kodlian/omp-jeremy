@@ -35,7 +35,7 @@
 @keyframes slide-in {
   from { translate: 100% 0; }
 }
-@keyframes ping {
+@keyframes attention-ping {
   0% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--ui-attention) 45%, transparent); }
   70%, 100% { box-shadow: 0 0 0 6px transparent; }
 }
@@ -88,7 +88,7 @@
   .graph-port:hover::after { scale: 1.35; }
 
   .panel-slot { animation: slide-in 240ms var(--ease-out); }
-  .attention-pulse { animation: ping 1.8s ease-out infinite; }
+  .attention-pulse { animation: attention-ping 1.8s ease-out infinite; }
   .truncated-tip { animation: fade 120ms ease-out; }
 }
 
