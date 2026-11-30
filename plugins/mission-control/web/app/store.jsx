@@ -163,8 +163,8 @@ export function BoardProvider({ children }) {
       setCreating(opts);
       return true;
     },
-    createWorktree: async ({ branch, prompt, after }) => {
-      const r = await act("POST", "/api/worktrees/new", { project: projectId, ...(branch ? { branch } : {}), ...(prompt ? { prompt } : {}), ...(after ? { after } : {}) });
+    createWorktree: async ({ branch, prompt, after, slice }) => {
+      const r = await act("POST", "/api/worktrees/new", { project: projectId, ...(branch ? { branch } : {}), ...(prompt ? { prompt } : {}), ...(after ? { after } : {}), ...(slice ? { slice } : {}) });
       toast(r.output || `Created ${r.path}`);
       creating?.onCreated?.(r.key);
       if (prompt && !r.opened && r.command) setCommand({ title: `Start ${r.key}`, command: r.command,

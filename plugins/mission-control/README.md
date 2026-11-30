@@ -52,10 +52,11 @@ Every card, in every view, has the same buttons, in this order:
 - **Resume** when an asleep session is there: a new terminal in the checkout runs `omp --resume` on exactly that session, never continuing an interrupted turn on its own. Nothing resumes by itself.
 - **⋯**: **Hide from the board** (or **Show on the board**), and **Remove worktree…**, offered except on the main checkout and while an omp runs there. A worktree with uncommitted files asks again before they are lost.
 
-**New worktree** (`N`, or double-click empty space) takes a prompt, a branch and **After**, each optional but a prompt or a branch is needed:
+**New worktree** (`N`, or double-click empty space) takes a prompt, a branch, **After** and **Slice**, each optional but a prompt or a branch is needed:
 
 - **Branch:** given, else `feature/<the prompt's first words>` (`-2`, `-3`… when taken). It is created from the default branch, or from **After**'s branch, after fetching `origin`.
 - **After** another checkout: the new branch is made from that checkout's branch (recorded as `branch.<name>.nestUnder`, so the cmux kit nests it there), and the new worktree depends on it.
+- **Slice:** its slice of a plan, a letter for the plan and its number in it (`N4`), recorded as `branch.<name>.slice` and shown in a chip before its name here and in the cmux kit's sidebar.
 - **Prompt:** its omp starts in plan mode on it, told which branch it works on and what it builds on. Approve the plan in that omp; if what it depends on hasn't landed yet, the omp holds the plan (the card shows **Waiting**, and a line above the omp's editor names what it waits for until it lands), and once it has landed the omp tells its agent to rebase and implement the approved plan. Without a prompt, your usual agent starts.
 - It is checked out through the `createWorktree` hook when you have one (the cmux kit's `wt` opens its own workspace running the agent), else in `~/.mission-control/worktrees/<repo>/<branch>` with the project's setup script, and, with a prompt, a new terminal there.
 
@@ -100,7 +101,7 @@ Every omp session in a git checkout reports to the board at `POST /api/agent`: i
 
 `/link` completes checkout names and `/tag` the project's tags. A session that created worktrees with `/task`, `/next` or `mission_control_task` follows them and is told when a plan is ready for review, an omp needs your input, one waits, one pauses with commits and no pull request, its checks fail or changes are requested, and when it lands.
 
-Tools: `mission_control_checkouts` (read-only: the checkouts of this project, or of all, with their column, dependencies, work, pull request, tags and omps), `mission_control_task` (a new worktree with a prompt; `after` stacks it on this checkout), `mission_control_link` and `mission_control_edit` (tags).
+Tools: `mission_control_checkouts` (read-only: the checkouts of this project, or of all, with their column, dependencies, work, pull request, tags and omps), `mission_control_task` (a new worktree with a prompt; `after` stacks it on this checkout, `slice` gives it its slice of a plan, and its description tells agents how to number slices), `mission_control_link` and `mission_control_edit` (tags).
 
 ## Hooks
 

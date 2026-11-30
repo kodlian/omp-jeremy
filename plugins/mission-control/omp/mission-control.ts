@@ -793,7 +793,7 @@ export default function missionControl(pi: ExtensionAPI) {
 	};
 
 	/** Creates a worktree whose omp plans `prompt`, from this checkout's branch or stacked on this checkout; this session follows it. */
-	const newWorktree = async (ctx: ExtensionContext, prompt: string, stack: boolean, branch?: string): Promise<string> => {
+	const newWorktree = async (ctx: ExtensionContext, prompt: string, stack: boolean, branch?: string, slice?: string): Promise<string> => {
 		if (!prompt) throw new Error(`Say what to plan: /${stack ? "next" : "task"} <prompt>`);
 		const { own } = await ownCheckout(ctx);
 		if (stack && !own.branch) throw new Error(`${named(own)} is on a detached HEAD: nothing can stack on it`);
@@ -802,12 +802,13 @@ export default function missionControl(pi: ExtensionAPI) {
 			project: own.project,
 			prompt,
 			branch: branch || undefined,
+			slice: slice || undefined,
 			...from,
 		});
 		saveFollowed([...followed.filter((f) => f.project !== own.project || f.key !== made.key), { project: own.project, key: made.key }]);
 		const where = stack ? `stacked on ${own.key}, which it waits for` : `from ${own.branch ?? "the default branch"}`;
 		const run = made.opened ? "Its omp opened in its own terminal and plans the prompt." : made.command ? `No terminal opened: run ${made.command}` : "No terminal opened.";
-		return `Created ${made.key} at ${tilde(made.path)}, ${where}.\n${run}\nThis session is told when it moves along.`;
+		return `Created ${slice ? `${slice} ` : ""}${made.key} at ${tilde(made.path)}, ${where}.\n${run}\nThis session is told when it moves along.`;
 	};
 
 	/** Links (or with `remove` unlinks) the checkout `prerequisite` names before `dependent`. */
@@ -1121,11 +1122,11 @@ export default function missionControl(pi: ExtensionAPI) {
 		name: "mission_control_task",
 		label: "Mission Control task",
 		description:
-			"Start separate work in a new worktree whose omp plans prompt for the user to review. It branches from this checkout's branch; after: true stacks it on this checkout instead (branched from it and waiting for it to land). branch names it (default feature/<slug of the prompt>). Replies with its branch, path and whether its terminal opened (else the command to run); this session is then told when its plan is ready, it needs input, waits, pauses with commits and no pull request, its PR fails checks or gets changes requested, and when it's done.",
-		parameters: z.object({ prompt: z.string(), branch: z.string().optional(), after: z.boolean().optional() }),
+			"Start separate work in a new worktree whose omp plans prompt for the user to review. It branches from this checkout's branch; after: true stacks it on this checkout instead (branched from it and waiting for it to land). branch names it (default feature/<slug of the prompt>). When one plan splits its work into several worktrees, number them as slices and give each its slice: a letter for the plan, then its number in it (N1, N2… for one plan, M1… for another running alongside), listed in the plan's table and named at the start of each prompt (\"N4 — …\"); Mission Control and cmux's sidebar show it in a chip before the worktree's name, so refer to a worktree by its slice. Replies with its branch, path and whether its terminal opened (else the command to run); this session is then told when its plan is ready, it needs input, waits, pauses with commits and no pull request, its PR fails checks or gets changes requested, and when it's done.",
+		parameters: z.object({ prompt: z.string(), branch: z.string().optional(), after: z.boolean().optional(), slice: z.string().optional() }),
 		approval: "write",
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
-			return answer(newWorktree(ctx, params.prompt.trim(), params.after === true, params.branch));
+			return answer(newWorktree(ctx, params.prompt.trim(), params.after === true, params.branch, params.slice?.trim()));
 		},
 	});
 

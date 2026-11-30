@@ -971,6 +971,17 @@ def validate_branch(branch: str) -> str:
     return branch
 
 
+SLICE = re.compile(r"[A-Za-z][A-Za-z0-9]{0,7}")
+
+
+def validate_slice(value: Any) -> str:
+    """A worktree's slice of a plan, a letter for the plan and its number in it ("N4"); empty for none."""
+    slice_ = str(value or "").strip()
+    if slice_ and not SLICE.fullmatch(slice_):
+        raise ApiError(400, f"“{slice_}” is not a slice: a letter for the plan, then its number in it, like N4")
+    return slice_
+
+
 def slugify(text: str, limit: int = 40) -> str:
     ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
     slug = ""
@@ -1014,6 +1025,7 @@ def new_worktree(body: Dict[str, Any]) -> Dict[str, Any]:
     agent), else under <home>/worktrees/<repo>/<branch> with the setup script. With a prompt, its omp starts in plan mode
     on it: the hook's agent command, else a new terminal there."""
     prompt = str(body.get("prompt") or "").strip()[:20_000]
+    slice_ = validate_slice(body.get("slice"))
     with store.lock:
         project = listed_project(body.get("project"))
         after = None
@@ -1044,6 +1056,8 @@ def new_worktree(body: Dict[str, Any]) -> Dict[str, Any]:
         raise ApiError(500, str(e))
     if base != default:
         run(["git", "-C", repo, "config", f"branch.{branch}.nestUnder", base], timeout=10)
+    if slice_:
+        run(["git", "-C", repo, "config", f"branch.{branch}.slice", slice_], timeout=10)
     if after:
         with store.lock:
             owner = remember_project(repo)

@@ -9,7 +9,7 @@ const CALLER = /^(CMUX_|TMUX|OMP_TERMINAL|MISSION_CONTROL_|WT_)/;
 
 type Agent = { id: string; title: string | null; state: string; step: string | null; startedAt: string | null; todo: { done: number; total: number; current: string | null } | null; said: string | null; question: string | null; terminal: boolean; subagents: { name: string; step: string | null }[] };
 type Worktree = {
-	path: string; key: string; title: string; folder: string; project: string; branch: string | null; detached: string | null; main: boolean; base: string; column: string; landed: boolean; tags: string[]; dependsOn: string[]; waitingFor: string[];
+	path: string; key: string; title: string; folder: string; project: string; branch: string | null; detached: string | null; main: boolean; base: string; column: string; landed: boolean; tags: string[]; dependsOn: string[]; waitingFor: string[]; slice: string | null;
 	git: { commits: number; dirty: number; last: { subject: string } | null } | null;
 	pr: { number: number; state: string; at: string | null; unresolved: number } | null;
 	agent: { state: string; session: { id: string; file: string } | null };
@@ -410,6 +410,19 @@ describe("Mission Control's checkouts", () => {
 		await api("PATCH", "/api/projects/positions", { id, positions: { work: { x: 1, y: 2 } } });
 		await api("PATCH", "/api/projects/positions", { id, reset: true });
 		expect((await api<State>("GET", "/api/state")).projects[0].positions).toEqual({});
+	}, 60_000);
+
+	test("New worktree records its slice on its branch, the card follows the branch's setting, and a slice with a space is refused", async () => {
+		const project = (await api<State>("GET", "/api/state")).projects[0].id;
+		expect((await call("POST", "/api/worktrees/new", { project, branch: "unsliced", slice: "N 4" })).status).toBe(400);
+		const sliced = await api<{ path: string }>("POST", "/api/worktrees/new", { project, branch: "sliced", slice: "N4" });
+		expect(run(["git", "-C", repo, "config", "--get", "branch.sliced.slice"]).trim()).toBe("N4");
+		expect((await checkout(sliced.path, (w) => w.slice === "N4")).slice).toBe("N4");
+		run(["git", "-C", repo, "config", "branch.sliced.slice", "N5"]);
+		expect((await checkout(sliced.path, (w) => w.slice === "N5")).slice).toBe("N5");
+		run(["git", "-C", repo, "config", "--unset", "branch.sliced.slice"]);
+		expect((await checkout(sliced.path, (w) => !w.slice)).slice).toBeFalsy();
+		await api("POST", "/api/worktrees/remove", { path: sliced.path, force: true });
 	}, 60_000);
 
 	test("Collapsed folders are kept per project for the page and the sidebar", async () => {

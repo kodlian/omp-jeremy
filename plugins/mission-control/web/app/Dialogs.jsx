@@ -21,15 +21,16 @@ export function NewWorktreeDialog({ after, prompt: initial, onClose }) {
   const project = view.project;
   const [prompt, setPrompt] = useState(initial || "");
   const [branch, setBranch] = useState("");
+  const [slice, setSlice] = useState("");
   const [parent, setParent] = useState(after || "");
   const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState(false);
   const submit = async () => {
-    const text = prompt.trim(), name = branch.trim();
+    const text = prompt.trim(), name = branch.trim(), part = slice.trim();
     if (busy) return;
     if (!text && !name) { setMissing(true); document.getElementById("nw-branch")?.focus(); return; }
     setBusy(true);
-    try { await actions.createWorktree({ branch: name, prompt: text, after: parent }); onClose(); }
+    try { await actions.createWorktree({ branch: name, prompt: text, after: parent, slice: part }); onClose(); }
     catch { setBusy(false); }
   };
   return (
@@ -43,7 +44,7 @@ export function NewWorktreeDialog({ after, prompt: initial, onClose }) {
               placeholder="What should change, and why? Its omp plans this first and you review the plan in its terminal." />
             <FieldDescription>Optional. With a prompt its omp starts there in plan mode</FieldDescription>
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-[1fr_1fr_6.5rem]">
             <Field data-invalid={missing || undefined}>
               <FieldLabel htmlFor="nw-branch">Branch</FieldLabel>
               <InputGroup>
@@ -58,9 +59,15 @@ export function NewWorktreeDialog({ after, prompt: initial, onClose }) {
               <FieldLabel htmlFor="nw-after">After</FieldLabel>
               <NativeSelect id="nw-after" className="w-full" value={parent} onChange={e => setParent(e.target.value)}>
                 <NativeSelectOption value="">None, from {project.defaultBranch}</NativeSelectOption>
-                {view.worktrees.filter(w => w.branch).map(w => <NativeSelectOption key={w.key} value={w.key}>{w.key}</NativeSelectOption>)}
+                {view.worktrees.filter(w => w.branch).map(w => <NativeSelectOption key={w.key} value={w.key}>{w.slice ? `${w.slice} ` : ""}{w.key}</NativeSelectOption>)}
               </NativeSelect>
               <FieldDescription>Branches from that checkout's branch and depends on it</FieldDescription>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="nw-slice">Slice</FieldLabel>
+              <Input id="nw-slice" className="font-mono" value={slice} autoComplete="off" spellCheck={false} placeholder="N4"
+                onChange={e => setSlice(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); submit(); } }} />
+              <FieldDescription>Shown before its name</FieldDescription>
             </Field>
           </div>
         </FieldGroup>
