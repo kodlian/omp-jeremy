@@ -705,13 +705,13 @@ ${f.key}`;
     if (keep.length !== followed.length)
       saveFollowed(keep);
   };
-  const newWorktree = async (ctx, prompt, stack, branch) => {
+  const newWorktree = async (ctx, prompt, branch) => {
     if (!prompt)
-      throw new Error(`Say what to plan: /${stack ? "next" : "task"} <prompt>`);
+      throw new Error("Say what to plan: /next <prompt>");
     const { own } = await ownCheckout(ctx);
-    if (stack && !own.branch)
+    if (!own.branch)
       throw new Error(`${named(own)} is on a detached HEAD: nothing can stack on it`);
-    const from = stack ? { after: own.key } : own.branch ? { base: own.branch } : {};
+    const from = { after: own.key };
     const made = await api("POST", "/api/worktrees/new", {
       project: own.project,
       prompt,
@@ -719,7 +719,7 @@ ${f.key}`;
       ...from
     });
     saveFollowed([...followed.filter((f) => f.project !== own.project || f.key !== made.key), { project: own.project, key: made.key }]);
-    const where = stack ? `stacked on ${own.key}, which it waits for` : `from ${own.branch ?? "the default branch"}`;
+    const where = `stacked on ${own.key}, which it waits for`;
     const run = made.opened ? "Its omp opened in its own terminal and plans the prompt." : made.command ? `No terminal opened: run ${made.command}` : "No terminal opened.";
     return `Created ${made.key} at ${tilde(made.path)}, ${where}.
 ${run}
@@ -960,8 +960,7 @@ This session is told when it moves along.`;
     const after = await ownCheckout(ctx);
     return dependencies(after.board, after.own);
   }, (prefix) => completeLast(prefix, [...checkoutItems(""), ...checkoutItems("-", completionCheckout()?.own.dependsOn ?? [])]));
-  command("task", "Start work in a new worktree from this checkout's branch: its omp plans the prompt", (prompt, ctx) => newWorktree(ctx, prompt, false), () => null);
-  command("next", "Start work that builds on this checkout: a new worktree stacked on its branch, waiting for it", (prompt, ctx) => newWorktree(ctx, prompt, true), () => null);
+  command("next", "Start work that builds on this checkout: a new worktree stacked on its branch, waiting for it", (prompt, ctx) => newWorktree(ctx, prompt), () => null);
   command("tag", "Tag this checkout: /tag a b adds, /tag -a removes, /tag lists", async (args, ctx) => {
     const { own } = await ownCheckout(ctx);
     if (!args)
@@ -1007,30 +1006,13 @@ This session is told when it moves along.`;
     }
   });
   pi.registerTool({
-    name: "mission_control_link",
-    label: "Mission Control link",
-    description: "Make a checkout (dependent, default this one) depend on another checkout of its project (prerequisite), or remove that dependency with remove. Both take a branch (checkout key) or a title. While a prerequisite isn't Done the dependent waits: an omp there holds its approved plan until it lands. Replies with what the dependent then depends on and what needs it.",
-    parameters: z.object({ prerequisite: z.string(), dependent: z.string().optional(), remove: z.boolean().optional() }),
-    approval: "write",
-    async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
-      return answer((async () => {
-        const board = await readBoard();
-        const dependent = toolCheckout(board, ctx, params.dependent);
-        await link(board, dependent, params.prerequisite, params.remove === true);
-        const after = await readBoard();
-        const now = checkoutOf(after, dependent.project, dependent.key);
-        return now ? dependencies(after, now) : `${dependent.key} is gone`;
-      })());
-    }
-  });
-  pi.registerTool({
     name: "mission_control_task",
     label: "Mission Control task",
-    description: "Start separate work in a new worktree whose omp plans prompt for the user to review. It branches from this checkout's branch; after: true stacks it on this checkout instead (branched from it and waiting for it to land). branch names it (default feature/<slug of the prompt>). Replies with its branch, path and whether its terminal opened (else the command to run); this session is then told when its plan is ready, it needs input, waits, pauses with commits and no pull request, its PR fails checks or gets changes requested, and when it's done.",
-    parameters: z.object({ prompt: z.string(), branch: z.string().optional(), after: z.boolean().optional() }),
+    description: "Create a follow-up task that builds on this checkout: a new worktree branched from it and waiting for it to land, whose omp plans prompt for the user to review. Only when the user asks for follow-up work on this checkout; never for independent or parallel work. branch names it (default feature/<slug of the prompt>). Replies with its branch, path and whether its terminal opened (else the command to run); this session is then told when it moves along.",
+    parameters: z.object({ prompt: z.string(), branch: z.string().optional() }),
     approval: "write",
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
-      return answer(newWorktree(ctx, params.prompt.trim(), params.after === true, params.branch));
+      return answer(newWorktree(ctx, params.prompt.trim(), params.branch));
     }
   });
   pi.registerTool({

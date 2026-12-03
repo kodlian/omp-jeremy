@@ -93,14 +93,13 @@ Every omp session in a git checkout reports to the board at `POST /api/agent`: i
 | Command | |
 |---|---|
 | `/mission` | opens the page on this repository's project, starting the server when needed |
-| `/task <prompt>` | a new worktree branched from this checkout's branch; its omp plans the prompt |
 | `/next <prompt>` | a new worktree after this one: branched from it, depending on it, holding its approved plan until this one lands |
 | `/link <name> …` | makes this checkout depend on those (`/link -<name>` removes one); `/link` lists what it depends on, what depends on it and what it waits for |
 | `/tag a b -c` | adds tags to this checkout and removes `c`; `/tag` lists them |
 
-`/link` completes checkout names and `/tag` the project's tags. A session that created worktrees with `/task`, `/next` or `mission_control_task` follows them and is told when a plan is ready for review, an omp needs your input, one waits, one pauses with commits and no pull request, its checks fail or changes are requested, and when it lands.
+`/link` completes checkout names and `/tag` the project's tags. A session that created worktrees with `/next` or `mission_control_task` follows them and is told when a plan is ready for review, an omp needs your input, one waits, one pauses with commits and no pull request, its checks fail or changes are requested, and when it lands.
 
-Tools: `mission_control_checkouts` (read-only: the checkouts of this project, or of all, with their column, dependencies, work, pull request, tags and omps), `mission_control_task` (a new worktree with a prompt; `after` stacks it on this checkout), `mission_control_link` and `mission_control_edit` (tags).
+Tools: `mission_control_checkouts` (read-only: the checkouts of this project, or of all, with their column, dependencies, work, pull request, tags and omps), `mission_control_task` (a follow-up worktree stacked on this checkout, with a prompt; never for independent or parallel work) and `mission_control_edit` (tags).
 
 ## Hooks
 
