@@ -207,6 +207,12 @@ async function ensureBoard(): Promise<void> {
 	else await exclusive(launch);
 }
 
+/** Restarts a running board whose server code is older than this plugin's, as after an update; a board that is down stays down. */
+async function refreshRunningBoard(): Promise<void> {
+	const running = await health();
+	if (running) await refreshBoard(running);
+}
+
 /** Calls the Mission Control API, starting the board first when it is down (unless autostart is false); rejects with the board's error. */
 async function api<T>(method: string, path: string, body?: unknown, autostart = true): Promise<T> {
 	const init: RequestInit = {
@@ -954,6 +960,8 @@ export default function missionControl(pi: ExtensionAPI) {
 			},
 			() => {},
 		);
+		// After an update the running board still runs the previous copy, whose folder the update deleted with its page.
+		void refreshRunningBoard().catch(() => {});
 	};
 	pi.on("session_start", restore);
 	pi.on("session_switch", restore);

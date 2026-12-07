@@ -176,6 +176,11 @@ async function ensureBoard() {
   else
     await exclusive(launch);
 }
+async function refreshRunningBoard() {
+  const running = await health();
+  if (running)
+    await refreshBoard(running);
+}
 async function api(method, path, body, autostart = true) {
   const init = {
     method,
@@ -888,6 +893,7 @@ This session is told when it moves along.`;
       showHold(board);
       return checkHold();
     }, () => {});
+    refreshRunningBoard().catch(() => {});
   };
   pi.on("session_start", restore);
   pi.on("session_switch", restore);

@@ -9,7 +9,7 @@ omp plugin marketplace add kodlian/omp-jeremy
 omp plugin install mission-control@omp-jeremy
 ```
 
-Restart omp. Requires `omp`, `bun`, `python3` and `git`; `gh` adds pull requests, and `cmux` lets the page bring a terminal forward. `/mission` starts the server when it isn't running (output in `~/.mission-control/server.log`), restarts it when the plugin's server code is newer than the running one, registers the repository you are in and opens the page on it.
+Restart omp. Requires `omp`, `bun`, `python3` and `git`; `gh` adds pull requests, and `cmux` lets the page bring a terminal forward. `/mission` starts the server when it isn't running (output in `~/.mission-control/server.log`), restarts it when the plugin's server code is newer than the running one, registers the repository you are in and opens the page on it. Every omp session that starts also restarts a running server whose code is older, so a plugin update reaches the board without `/mission`.
 
 ### Local development
 
